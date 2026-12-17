@@ -24,7 +24,7 @@ main{padding:12px;max-width:720px;margin:auto}
 button{font:inherit;border:0;border-radius:12px;font-weight:700;cursor:pointer;min-height:50px;padding:10px 14px;color:#fff;background:var(--navy)}
 button:disabled{opacity:.5}
 button.wide{width:100%;display:block;margin-bottom:12px}
-button.green{background:var(--green)}button.red{background:var(--red)}button.gray{background:#e9eff4;color:var(--ink)}
+button.green{background:var(--green)}button.red{background:var(--red);color:#fff!important}button.gray{background:#e9eff4;color:var(--ink)}
 button.outline{background:#fff;color:var(--navy);box-shadow:0 1px 3px #0b3d6318}
 button.sm{min-height:40px;padding:6px 14px;font-size:.88rem;border-radius:10px}
 .card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0b3d6314}
@@ -112,7 +112,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '회장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 7, APP_NAME = '2.2';
+const APP_VERSION = 9, APP_NAME = '2.4';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -512,7 +512,7 @@ R.member = id => {
       <div class="rows">${attended.map(e => `<div class="r" data-go="#/event/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${fmtD(e.date)}</div></div><span class="chev">›</span></div>`).join('') || empty('참석 기록이 없습니다')}</div></div>
     ${staff && m.user_id && !self ? '<button class="wide outline" data-act="pw">🔑 비밀번호 초기화</button>' : ''}
     ${staff && !self ? '<button class="wide red" data-act="del">회원 삭제</button>' : ''}`,
-    { back: true, action: staff ? ['수정', '#/memberform/' + id] : self ? ['내 정보', '#/profile'] : null });
+    { back: location.hash !== '#/fees', action: staff ? ['수정', '#/memberform/' + id] : self ? ['내 정보', '#/profile'] : null });  // 회원의 '내 기록' 탭은 첫 화면이라 뒤로 없음
   $('#y').onchange = e => { s.y = e.target.value; rerender() };
   acts.pw = () => resetPw(m);
   acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
@@ -575,14 +575,14 @@ R.events = () => {
     <div class="right">${past ? `<b>${attN(e)}명</b>${isStaff() && e.fee && dueN(e) ? `<small class="red">미납 ${dueN(e)}</small>` : '<small>참석</small>'}` : `<b>${rsvpN(e)}명</b><small>신청</small>`}</div></div>` };
   const up = evs.filter(e => (e.date || '') >= t).sort(byDate), past = evs.filter(e => (e.date || '') < t).sort(byDateDesc);
   screen('모임', `정기동출 ${db.events.filter(e => e.type === '정기동출').length} · 번개 ${db.events.filter(e => e.type === '번개').length}`, `
-    ${seg([['', '📋 목록', 'data-act="view" data-v=""'], ['cal', '📅 달력', 'data-act="view" data-v="cal"']], s.view || '')}
+    ${seg([['', '📋 목록', 'data-act="mode" data-v=""'], ['cal', '📅 달력', 'data-act="mode" data-v="cal"']], s.view || '')}
     ${s.view === 'cal' ? calendar(s) : `
     ${seg([['', '전체', 'data-act="f" data-v=""'], ['정기동출', '정기동출', 'data-act="f" data-v="정기동출"'], ['번개', '번개', 'data-act="f" data-v="번개"']], s.f)}
     <div class="card"><div class="ct"><h2>다가오는 모임</h2><small>${up.length}건</small></div><div class="rows">${up.map(row).join('') || empty('예정된 모임이 없습니다')}</div></div>
     <div class="card"><div class="ct"><h2>지난 모임</h2><small>${past.length}건</small></div><div class="rows">${past.map(row).join('') || empty('없음')}</div></div>`}`,
     isStaff() ? { action: ['＋ 등록', () => { states.newType = s.f || '번개'; go('#/eventform/new') }] } : {});
   acts.f = d => { s.f = d.v; rerender() };
-  acts.view = d => { s.view = d.v; rerender() };
+  acts.mode = d => { s.view = d.v; rerender() };
   acts.month = d => { s.ym = shiftMonth(s.ym || today().slice(0, 7), +d.v); s.day = ''; rerender() };
   acts.day = d => { s.day = s.day === d.v ? '' : d.v; rerender() };
 };
