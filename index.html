@@ -19,7 +19,7 @@
   --navy:#35b5d9;--blue:#35b5d9;--cyan-t:#4fd1f5;--gold:#f5b82e;--gold-t:#ffd15c;--gold-light:#ffe082;--orange:#f5a12f;
   --green:#2fd08a;--red:#ff6b6b;--coral:#ff8a80;--warn:#ffb74d}
 /* 휴대폰에서 "웹페이지 같은 티" 없애기 */
-html{-webkit-text-size-adjust:100%;overscroll-behavior:none;scroll-padding-top:90px;scroll-padding-bottom:96px;background:var(--bg-deep)}
+html{-webkit-text-size-adjust:100%;overscroll-behavior:none;scroll-padding-top:90px;scroll-padding-bottom:96px;background:radial-gradient(circle at 80% 0%,#0d2b54 0%,#061325 55%,#040d1a 100%) var(--bg-deep);min-height:100%}
 button,a,[data-go],[data-act],nav.tabs a{touch-action:manipulation}
 button,nav.tabs a,.chip,.seg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button{transition:transform .15s ease-out,filter .15s ease-out}
@@ -28,7 +28,7 @@ button:not(:disabled):active{transform:scale(.96);filter:brightness(.9)}
 nav.tabs a:active svg{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){button,button:not(:disabled):active,nav.tabs a:active svg{transition:none;transform:none}}
 html{font-size:17px}
-body{margin:0;min-height:100dvh;background:radial-gradient(circle at 80% 0%,#0d2b54 0%,#061325 55%,#040d1a 100%) fixed;color:var(--ink);font-family:system-ui,"Noto Sans KR",sans-serif;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body{margin:0;min-height:100dvh;background:transparent;color:var(--ink);font-family:system-ui,"Noto Sans KR",sans-serif;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 body.dockpad{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 body.notabs{padding-bottom:30px}body.notabs nav.tabs{display:none}
 header{position:sticky;top:0;z-index:10;background:rgba(7,23,45,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid rgba(53,181,217,.22);color:var(--ink);display:flex;align-items:center;gap:6px;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
@@ -176,6 +176,13 @@ body.auth .card{background:rgba(8,22,42,.78);-webkit-backdrop-filter:blur(10px);
 .perks i{font-style:normal;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;color:#7ce2ff;border:1.5px solid rgba(53,181,217,.6);background:rgba(53,181,217,.1);box-shadow:0 0 14px rgba(53,181,217,.35)}
 html.big .perks{grid-template-columns:repeat(2,minmax(0,1fr))}
 
+/* ───── 탭별 배경 사진: 위쪽만 보이고 아래로 갈수록 어두워져 글씨를 가리지 않음 */
+#pagebg{position:fixed;inset:0;z-index:-1;pointer-events:none;display:none;background-color:var(--bg)}
+body[data-bg] #pagebg{display:block}
+body[data-bg=sea] #pagebg{background:linear-gradient(180deg,rgba(6,19,37,.2) 0%,rgba(6,19,37,.45) 40%,rgba(6,19,37,.8) 72%,rgba(6,19,37,.92) 100%),url(assets/bg-home-band.webp) 72% center/cover no-repeat,var(--bg)}
+body[data-bg=crew] #pagebg{background:linear-gradient(180deg,rgba(6,19,37,.2) 0%,rgba(6,19,37,.45) 40%,rgba(6,19,37,.8) 72%,rgba(6,19,37,.92) 100%),url(assets/bg-login.webp) center 35%/cover no-repeat,var(--bg)}
+body.auth #pagebg{display:none}
+
 /* ───── 달력 */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .cal>div[data-act]{min-height:52px;padding:4px 3px;border-radius:10px;cursor:pointer;background:rgba(255,255,255,.04)}
@@ -187,6 +194,7 @@ html.big .perks{grid-template-columns:repeat(2,minmax(0,1fr))}
 </head>
 <body>
 <header><button id="back" hidden aria-label="뒤로">‹</button><div class="t"><h1 id="title" tabindex="-1"></h1><small id="subtitle"></small></div><button id="act" hidden></button></header>
+<div id="pagebg" aria-hidden="true"></div>
 <main id="app"><p class="empty">불러오는 중…</p></main>
 <nav class="tabs" id="tabs" aria-label="주요 메뉴">
   <a href="#/" data-tab="home">🏠홈</a>
@@ -214,7 +222,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 16, APP_NAME = '3.1';
+const APP_VERSION = 17, APP_NAME = '3.2';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -1644,6 +1652,7 @@ function closeViewer() { $('#viewer').style.display = 'none'; viewerFrom?.focus?
 const TAB = { members: 'more', member: 'more', memberform: 'more', approvals: 'more', me: 'fees', post: 'board', postform: 'board', event: 'events', eventform: 'events', attend: 'events', ledgerform: 'fees',
   trip: 'trips', tripform: 'trips', apply: 'trips', catches: 'trips', catchform: 'trips', rank: 'trips', notices: 'more', noticeform: 'more', stats: 'more', backup: 'more', import: 'more', profile: 'more',
   rewards: 'more', bank: 'more', passwords: 'more', audit: 'more' };
+const PAGEBG = { events: 'sea', board: 'sea', more: 'sea', fees: 'sea', chat: 'crew', trips: 'crew' };
 const ROOT = ['home', 'members', 'events', 'fees', 'trips', 'catches', 'rank', 'more', 'chat', 'board'];
 function route() {
   const [name, arg] = decodeURIComponent(location.hash).replace(/^#\/?/, '').split('/');
@@ -1655,6 +1664,7 @@ async function render() {
   const [name, arg] = route(), tab = TAB[name] || name;
   document.querySelectorAll('#tabs a').forEach(a => { a.classList.toggle('on', a.dataset.tab === tab); a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
   if (me?.status === 'approved' && ROOT.includes(name) && Date.now() - loadedAt > 60000) { try { await reload() } catch {} }  // 1분 지나면 최신으로
+  const bg = PAGEBG[tab]; bg ? document.body.dataset.bg = bg : delete document.body.dataset.bg;
   R[name](arg); scrollTo(0, 0);
   $('#title').focus({ preventScroll: true });
 }
