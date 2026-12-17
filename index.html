@@ -95,6 +95,18 @@ nav.tabs a.on{color:var(--navy);font-weight:800}nav.tabs a.on svg{stroke-width:2
 #viewer{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;z-index:40}#viewer img{max-width:100%;max-height:100%}
 
 /* ───── SLF 디자인 (2.8) */
+nav.tabs a{position:relative}.badge{position:absolute;top:3px;left:calc(50% + 4px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:800;line-height:18px;padding:0 5px;text-align:center}
+.chat{display:flex;flex-direction:column;gap:6px;padding-bottom:6px}
+.msg{max-width:82%;display:flex;flex-direction:column;align-self:flex-start;align-items:flex-start}.msg.me{align-self:flex-end;align-items:flex-end}
+.msg .who{font-size:.8rem;font-weight:700;color:var(--muted);margin:0 0 2px 4px}
+.bub{background:#fff;border-radius:16px 16px 16px 4px;padding:9px 13px;white-space:pre-wrap;box-shadow:0 1px 3px rgba(14,26,36,.08);cursor:pointer;text-align:start}
+.me .bub{background:var(--navy);color:#fff;border-radius:16px 16px 4px 16px}
+.msg time{font-size:.74rem;color:var(--muted);margin:2px 6px}
+.day{align-self:center;font-size:.8rem;color:var(--muted);background:#e3e9ee;border-radius:999px;padding:3px 12px;margin:8px 0}
+.dock.chatbar{display:flex;gap:8px;align-items:center}.dock.chatbar input{flex:1;min-width:0;background:#fff}.dock.chatbar button{width:auto;margin:0;flex:none}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.pgrid div{position:relative}.pgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.pgrid button{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:16px;background:#0e1a24cc}
 a{color:var(--navy)}
 [hidden]{display:none!important}  /* 머리 버튼에 display를 줘도 숨김이 이기게 */
 .ic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
@@ -119,10 +131,11 @@ a{color:var(--navy)}
 <main id="app"><p class="empty">불러오는 중…</p></main>
 <nav class="tabs" id="tabs" aria-label="주요 메뉴">
   <a href="#/" data-tab="home">🏠홈</a>
-  <a href="#/members" data-tab="members">👥회원</a>
   <a href="#/events" data-tab="events">📅일정</a>
+  <a href="#/chat" data-tab="chat">💬채팅<b class="badge" id="chatBadge" hidden></b></a>
+  <a href="#/board" data-tab="board">📝게시판</a>
+  <a href="#/trips" data-tab="trips">🐟조과</a>
   <a href="#/fees" data-tab="fees">💰<b id="feeTab" style="font-weight:inherit">회비</b></a>
-  <a href="#/trips" data-tab="trips">🐟출조·조과</a>
   <a href="#/more" data-tab="more">☰더보기</a>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -136,13 +149,13 @@ a{color:var(--navy)}
 const CFG = window.SLF_CONFIG || {};
 const Cap = window.Capacitor, NATIVE = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const sb = CFG.url && CFG.anonKey ? supabase.createClient(CFG.url, CFG.anonKey) : null;
-const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips: [], catches: [], notices: [], ledger: [], rewards: [], settings: {} });
+const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips: [], catches: [], notices: [], ledger: [], rewards: [], settings: {}, posts: [] });
 let db = blank(), me = null, loadedAt = 0;
 const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 14, APP_NAME = '2.9';
+const APP_VERSION = 15, APP_NAME = '3.0';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -237,12 +250,13 @@ const photoUrl = path => path ? sb.storage.from('photos').getPublicUrl(path).dat
 // 서버 데이터를 화면용 모양으로 (예전 휴대폰 저장 방식과 같은 모양이라 집계 코드를 그대로 씀)
 async function reload() {
   const staff = isStaff();
-  const [mem, evs, att, pays, cats, nots, led, rews, sets] = await Promise.all([
+  const [mem, evs, att, pays, cats, nots, led, rews, sets, psts] = await Promise.all([
     fetchAll(staff ? 'members' : 'directory'), fetchAll('events'), fetchAll('attendance'), fetchAll('payments'),
-    fetchAll('catches'), fetchAll('notices'), staff ? fetchAll('ledger') : [], fetchAll('rewards'), fetchAll('settings')]);
+    fetchAll('catches'), fetchAll('notices'), staff ? fetchAll('ledger') : [], fetchAll('rewards'), fetchAll('settings'), fetchAll('posts')]);
   const d = blank();
   d.rewards = rews.map(r => ({ id: r.id, mid: r.member_id, kind: r.kind, until: r.until_date, at: r.awarded_at }));
   for (const s of sets) d.settings[s.key] = s.value;
+  d.posts = psts.map(p => ({ id: p.id, mid: p.member_id, title: p.title, body: p.body, photos: p.photos || [], urls: (p.photos || []).map(photoUrl), at: p.created_at, edited: p.updated_at !== p.created_at })).sort((a, b) => b.at.localeCompare(a.at));
   for (const m of mem) {
     const x = { id: m.id, name: m.name, phone: m.phone || '', grade: m.grade, role: m.role, active: m.active !== false, join: m.joined_on || '', memo: m.memo || '', user_id: m.user_id, phone_public: m.phone_public, status: m.status || 'approved', created_at: m.created_at };
     if (x.id === me.id) Object.assign(x, { phone: me.phone, phone_public: me.phone_public, user_id: me.user_id });
@@ -421,6 +435,7 @@ R.waiting = () => {
 async function logout() {
   if (!confirm('로그아웃할까요?')) return;
   await unregisterPush();
+  if (chatSub) { sb.removeChannel(chatSub); chatSub = null } chatMsgs = null; unread = 0; showBadge();
   await sb.auth.signOut(); me = null; db = blank(); location.hash = '#/'; boot();
 }
 
@@ -988,11 +1003,156 @@ R.rank = () => {
   $('#fish').onchange = e => { s.fish = e.target.value; rerender() };
 };
 
+// ───────── 채팅방 (승인된 회원 전원 한 방, 실시간)
+let chatMsgs = null, chatSub = null, unread = 0, chatAll = false;
+const lastRead = () => { try { return localStorage.getItem('slf-chat-read') || '1970-01-01T00:00:00Z' } catch { return '1970-01-01T00:00:00Z' } };
+function markRead(ts) { try { if (ts > lastRead()) localStorage.setItem('slf-chat-read', ts) } catch {} unread = 0; showBadge() }
+function showBadge() { const b = $('#chatBadge'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread }
+async function countUnread() {
+  const { count } = await sb.from('chat_messages').select('id', { count: 'exact', head: true }).gt('created_at', lastRead()).neq('member_id', me.id);
+  unread = count || 0; showBadge();
+}
+function subscribeChat() {  // 앱이 켜져 있는 동안 새 메시지를 바로 받음
+  if (chatSub) return;
+  chatSub = sb.channel('slf-chat')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, p => onChat(p.new))
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => { if (chatMsgs) { chatMsgs = chatMsgs.filter(m => m.id !== p.old.id); if (location.hash === '#/chat') drawChat() } })
+    .subscribe();
+}
+function onChat(m) {
+  if (chatMsgs && !chatMsgs.some(x => x.id === m.id)) chatMsgs.push(m);
+  if (location.hash === '#/chat') { drawChat(true); markRead(m.created_at) }
+  else if (m.member_id !== me.id) { unread++; showBadge() }
+}
+const localDay = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
+const hm = iso => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+function drawChat(newOne) {
+  const el = $('#chatList'); if (!el || !chatMsgs) return;
+  const nearBottom = innerHeight + scrollY >= document.body.scrollHeight - 160;
+  let day = '';
+  el.innerHTML = (chatAll ? '' : '<button class="sm gray" style="align-self:center" data-act="older">이전 메시지 더 보기</button>') + (chatMsgs.map(m => {
+    const mine = m.member_id === me.id, d = localDay(m.created_at), sep = d !== day ? `<div class="day">${fmtD(d)}</div>` : ''; day = d;
+    return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
+      ${mine || isStaff() ? `<button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="delmsg" data-id="${m.id}" aria-label="${esc(m.body)} (눌러서 지우기)">${esc(m.body)}</button>` : `<div class="bub" style="cursor:auto">${esc(m.body)}</div>`}<time>${hm(m.created_at)}</time></div>`;
+  }).join('') || empty('첫 메시지를 남겨 보세요'));
+  if (!newOne || nearBottom) requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
+}
+R.chat = async () => {
+  screen('채팅방', '가입한 회원 전원', `<div id="chatList" class="chat"><p class="empty">불러오는 중…</p></div>
+    <form class="dock chatbar" id="chatForm"><input id="chatIn" maxlength="2000" placeholder="메시지를 입력하세요" aria-label="메시지" enterkeyhint="send" autocomplete="off"><button class="green">보내기</button></form>`, { dock: true });
+  acts.older = async () => {
+    const { data, error } = await sb.from('chat_messages').select('*').lt('id', chatMsgs[0]?.id || 0).order('id', { ascending: false }).limit(100);
+    if (error) return alert(errMsg(error));
+    if (data.length < 100) chatAll = true;
+    const y = document.body.scrollHeight - scrollY; chatMsgs = [...data.reverse(), ...chatMsgs]; drawChat(true); scrollTo(0, document.body.scrollHeight - y);
+  };
+  acts.delmsg = async d => {
+    if (!confirm('이 메시지를 지울까요?')) return;
+    if (await api(sb.from('chat_messages').delete().eq('id', d.id), '지웠습니다')) { chatMsgs = chatMsgs.filter(m => m.id != d.id); drawChat() }
+  };
+  $('#chatForm').onsubmit = async e => {
+    e.preventDefault(); const inp = $('#chatIn'), body = inp.value.trim(); if (!body) return;
+    inp.value = '';
+    const { data, error } = await sb.from('chat_messages').insert({ member_id: me.id, body }).select().single();
+    if (error) { inp.value = body; return alert(errMsg(error)) }
+    onChat(data);
+    sb.functions.invoke('slf-admin', { body: { action: 'chat', id: data.id } });  // 알림은 실패해도 대화는 계속
+    inp.focus();
+  };
+  // 이 기기의 채팅 알림 켜기/끄기 (휴대폰 앱에서만)
+  const { data: toks } = await sb.from('push_tokens').select('chat').eq('member_id', me.id);
+  if (toks?.length && location.hash === '#/chat') {
+    let on = toks.some(t => t.chat);
+    const a = $('#act'), label = () => { a.textContent = on ? '🔔 알림 켜짐' : '🔕 알림 꺼짐'; iconize(a) };
+    a.hidden = false; label();
+    a.onclick = async () => { if (await api(sb.from('push_tokens').update({ chat: !on }).eq('member_id', me.id), on ? '채팅 알림을 껐습니다' : '채팅 알림을 켰습니다')) { on = !on; label() } };
+  }
+  if (!chatMsgs) {
+    const { data, error } = await sb.from('chat_messages').select('*').order('id', { ascending: false }).limit(100);
+    if (error) { $('#chatList').innerHTML = `<p class="empty">${esc(errMsg(error))}</p>`; return }
+    chatMsgs = data.reverse(); chatAll = data.length < 100;
+  }
+  if (location.hash !== '#/chat') return;
+  drawChat(); if (chatMsgs.length) markRead(chatMsgs[chatMsgs.length - 1].created_at);
+};
+
+// ───────── 게시판 (제목·내용·사진 최대 5장)
+R.board = () => {
+  screen('게시판', `글 ${db.posts.length}개`, db.posts.map(p => `<div class="card" data-go="#/post/${p.id}" style="display:flex;gap:12px;align-items:center">
+      <div class="grow"><b style="display:block">${esc(p.title)}</b>${p.body ? `<div class="sub clamp2">${esc(p.body)}</div>` : ''}
+        <div class="sub">${esc(mname(p.mid))} · ${fmtS(localDay(p.at))}${p.photos.length ? ` · 📷 ${p.photos.length}` : ''}</div></div>
+      ${p.urls[0] ? `<img class="thumb" style="width:72px;height:72px" src="${esc(p.urls[0])}" loading="lazy" alt="">` : ''}</div>`).join('')
+    || `<div class="card">${empty('아직 글이 없습니다<br>오른쪽 위 [＋ 글쓰기]로 첫 글을 올려 보세요')}</div>`,
+    { action: ['＋ 글쓰기', '#/postform/new'] });
+};
+R.post = id => {
+  const p = db.posts.find(x => x.id === id); if (!p) return go('#/board');
+  const mine = p.mid === me.id;
+  screen('게시판', esc(mname(p.mid)), `<div class="card"><h2 style="font-size:1.25rem;margin:0 0 4px">${esc(p.title)}</h2>
+      <div class="sub">${esc(mname(p.mid))} · ${fmtD(localDay(p.at))} ${hm(p.at)}${p.edited ? ' · 수정됨' : ''}</div>
+      ${p.body ? `<p style="white-space:pre-wrap;margin:14px 0 4px">${esc(p.body)}</p>` : ''}
+      ${p.urls.map(u => `<img class="photo" style="max-height:none;object-fit:contain;background:#0e1a24" src="${esc(u)}" data-act="view" data-src="${esc(u)}" alt="게시글 사진">`).join('')}</div>
+    <button class="wide outline" data-act="share">💬 카톡으로 보내기</button>
+    ${mine || isStaff() ? '<button class="wide red" data-act="del">글 삭제</button>' : ''}`, { back: true, action: mine ? ['수정', '#/postform/' + id] : null });
+  acts.share = () => shareText(`[바다생활낚시 SLF 게시판] ${p.title}\n\n${p.body}\n\n👉 ${CFG.pageUrl || ''}`);
+  acts.del = async () => {
+    if (!confirm(`"${p.title}" 글을 삭제할까요?\n사진도 함께 지워지고 되돌릴 수 없습니다.`)) return;
+    if (!await api(sb.from('posts').delete().eq('id', id), '삭제했습니다')) return;
+    if (p.photos.length) sb.storage.from('photos').remove(p.photos);
+    await reload(); go('#/board');
+  };
+};
+R.postform = id => {
+  const p = id === 'new' ? null : db.posts.find(x => x.id === id);
+  if (id !== 'new' && (!p || p.mid !== me.id)) return go('#/board');
+  let photos = p ? p.photos.map((path, i) => ({ path, url: p.urls[i] })) : [];  // 새 사진은 { data }
+  const draw = () => { $('#pgrid').innerHTML = photos.map((x, i) => `<div><img src="${esc(x.url || x.data)}" alt="첨부 사진 ${i + 1}"><button type="button" data-act="rm" data-i="${i}" aria-label="사진 ${i + 1} 빼기">✕</button></div>`).join(''); $('#addp').textContent = `📷 사진 넣기 (${photos.length}/5)`; iconize($('#addp')) };
+  screen(p ? '글 수정' : '글쓰기', '게시판', `<form id="fm" class="card">
+    <label>제목 *</label><input name="title" required maxlength="100" value="${esc(p?.title || '')}" placeholder="예: 오늘 궁평항 조황 공유">
+    <label>내용</label><textarea name="body" maxlength="5000" style="min-height:200px">${esc(p?.body || '')}</textarea>
+    <label>사진 (최대 5장)</label><div class="pgrid" id="pgrid"></div>
+    <button type="button" class="wide gray" style="margin:10px 0 0" id="addp" data-act="add"></button>
+    <button class="wide" style="margin:14px 0 0">${p ? '저장' : '올리기'}</button></form>`, { back: true });
+  draw();
+  acts.add = () => {
+    if (photos.length >= 5) return alert('사진은 5장까지 넣을 수 있습니다.');
+    pickFile('image/*', async files => {
+      for (const f of files.slice(0, 5 - photos.length)) { try { photos.push({ data: await shrinkPhoto(f) }) } catch { alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') } }
+      draw();
+    }, true);
+  };
+  acts.rm = d => { photos.splice(+d.i, 1); draw() };
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    busy(true);
+    try {
+      const paths = [];
+      for (const x of photos) {
+        if (x.path) { paths.push(x.path); continue }
+        const path = `${me.id}/board/${crypto.randomUUID()}.jpg`;
+        const { error } = await sb.storage.from('photos').upload(path, await (await fetch(x.data)).blob(), { contentType: 'image/jpeg' });
+        if (error) throw error;
+        paths.push(path);
+      }
+      const row = { title: v.title, body: v.body || '', photos: paths };
+      const { data, error } = p ? await sb.from('posts').update({ ...row, updated_at: new Date().toISOString() }).eq('id', p.id).select('id').single()
+        : await sb.from('posts').insert({ ...row, member_id: me.id }).select('id').single();
+      if (error) throw error;
+      const removed = (p?.photos || []).filter(x => !paths.includes(x));
+      if (removed.length) sb.storage.from('photos').remove(removed);
+      if (!p) sb.functions.invoke('slf-admin', { body: { action: 'post', id: data.id } });  // 새 글 알림 (실패해도 글은 올라감)
+      await reload(); toast(p ? '저장했습니다' : '올렸습니다');
+      location.replace('#/post/' + data.id);
+    } catch (err) { alert(errMsg(err)) } finally { busy(false) }
+  };
+};
+
 // ───────── 더보기
 R.more = () => {
   const staff = isStaff();
   const item = (icon, t, sub, link) => `<div class="r" data-go="${link}"><div class="thumb" style="width:44px;height:44px;font-size:1.3rem">${icon}</div><div class="grow"><b>${t}</b><div class="sub">${sub}</div></div><span class="chev">›</span></div>`;
   screen('더보기', `${me.name} · ${ROLE[me.role]}`, `<div class="card"><div class="rows">
+    ${item('👥', '회원 명단', `${db.members.length}명`, '#/members')}
     ${item('📢', '공지사항', `${db.notices.length}건`, '#/notices')}
     ${item('📊', '참석 집계', '월별·연간 참석 횟수, 연속 참석', '#/stats')}
     ${item('🏆', '순위', '최대어 · 최다 조과', '#/rank')}
@@ -1156,9 +1316,9 @@ async function shareText(text) {
   if (NATIVE) { try { await Cap.Plugins.Share.share({ text, dialogTitle: '보낼 곳 선택' }) } catch {} }
   else if (navigator.share) navigator.share({ text }).catch(() => {}); else { await navigator.clipboard?.writeText(text); toast('복사했습니다. 카톡에 붙여 넣으세요') }
 }
-function pickFile(accept, cb) {
-  const f = $('#filepick'); f.accept = accept; f.value = '';
-  f.onchange = () => f.files[0] && cb(f.files[0]); f.click();
+function pickFile(accept, cb, multiple) {
+  const f = $('#filepick'); f.accept = accept; f.multiple = !!multiple; f.value = '';
+  f.onchange = () => f.files.length && cb(multiple ? [...f.files] : f.files[0]); f.click();
 }
 
 R.backup = () => {
@@ -1176,7 +1336,7 @@ R.backup = () => {
   acts.backup = async () => {
     busy(true);
     try {
-      const tables = ['members', 'events', 'attendance', 'payments', 'ledger', 'catches', 'notices', 'rewards', 'settings', 'audit_log'];
+      const tables = ['members', 'events', 'attendance', 'payments', 'ledger', 'catches', 'notices', 'rewards', 'settings', 'posts', 'audit_log'];
       const data = Object.fromEntries(await Promise.all(tables.map(async t => [t, await fetchAll(t)])));
       busy(false);
       shareFile(`SLF서버백업_${d}.json`, JSON.stringify({ format: 'slf-server-1', exported: new Date().toISOString(), ...data }));
@@ -1209,7 +1369,7 @@ const isoDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
 // 서버 백업(SLF서버백업_날짜.json) 되살리기: 표마다 같은 ID로 덮어씀(upsert). 백업 뒤 새로 생긴 기록은 그대로 둠
 async function restoreServer(d, log) {
   const ORDER = [['members', 'id'], ['events', 'id'], ['attendance', 'event_id,member_id'], ['payments', 'id'], ['ledger', 'id'],
-    ['catches', 'id'], ['notices', 'id'], ['rewards', 'id'], ['settings', 'key']];  // 회비 처리 기록(audit_log)은 서버만 쓰므로 제외
+    ['catches', 'id'], ['notices', 'id'], ['rewards', 'id'], ['settings', 'key'], ['posts', 'id']];  // 회비 처리 기록(audit_log)은 서버만 쓰므로 제외
   const up = async (table, rows, onConflict) => {
     for (let i = 0; i < rows.length; i += 300) {
       const { error } = await sb.from(table).upsert(rows.slice(i, i + 300), { onConflict });
@@ -1223,7 +1383,7 @@ async function restoreServer(d, log) {
     // 계정 연결(user_id)이 지금 서버와 다르거나 계정이 없어졌으면, 연결은 지금 상태로 두고 나머지만 되살림
     if (err && table === 'members') err = await up(table, rows.map(({ user_id, ...r }) => r), key);
     if (err) throw new Error(`${table}: ${errMsg(err)}`);
-    log(`${({ members: '회원', events: '일정', attendance: '참석', payments: '회비 납부', ledger: '입출금', catches: '조과', notices: '공지', rewards: '상품 증정', settings: '설정' })[table]} ${rows.length}건`);
+    log(`${({ members: '회원', events: '일정', attendance: '참석', payments: '회비 납부', ledger: '입출금', catches: '조과', notices: '공지', rewards: '상품 증정', settings: '설정', posts: '게시글' })[table]} ${rows.length}건`);
   }
 }
 
@@ -1366,12 +1526,14 @@ const ICON = {
   type: '<path d="M4 7V5h11v2M9.5 5v14M7.5 19h4M14 12v-1.5h6V12M17 10.5V19M15.5 19h3"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  note: '<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8.5 12h7M8.5 16h5"/>',
+  belloff: '<path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H6.5M10 20.5a2 2 0 0 0 4 0M3 3l18 18"/>',
 };
 const ic = (name, extra = '') => `<svg class="ic" ${extra} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 const EMOJI = { '🏠': 'home', '👥': 'users', '📅': 'calendar', '💰': 'wallet', '🐟': 'fish', '🎣': 'fish', '☰': 'menu', '🔔': 'bell', '⏰': 'clock', '🗺': 'map',
   '🔥': 'flame', '📋': 'copy', '✔': 'check', '📢': 'megaphone', '🏆': 'trophy', '🏅': 'medal', '💳': 'card', '🧾': 'receipt', '🚤': 'boat', '🎁': 'gift',
   '🔑': 'key', '📲': 'download', '💾': 'save', '📊': 'chart', '🙂': 'user', '🔄': 'refresh', '📞': 'phone', '💬': 'chat', '⚡': 'bolt', '🔴': 'dot',
-  '🙋': 'hand', '📌': 'pushpin', '🛠': 'tool', '📂': 'folder', '📷': 'camera', '🔠': 'type', '🔍': 'search', '🚩': 'pin' };
+  '🙋': 'hand', '📌': 'pushpin', '🛠': 'tool', '📂': 'folder', '📷': 'camera', '🔠': 'type', '🔍': 'search', '🚩': 'pin', '📝': 'note', '🔕': 'belloff' };
 const EMOJI_RE = new RegExp(`(${Object.keys(EMOJI).join('|')})️?`, 'u'), EMOJI_SPLIT = new RegExp(`(${Object.keys(EMOJI).join('|')})️?`, 'gu');
 // 화면에 그려진 글자 속 이모지를 같은 뜻의 선 아이콘으로 바꿈 (입력칸·선택 목록 안은 그대로)
 function iconize(root) {
@@ -1416,10 +1578,10 @@ function openViewer(src, from) { viewerFrom = from; $('#viewer img').src = src; 
 function closeViewer() { $('#viewer').style.display = 'none'; viewerFrom?.focus?.() }
 
 // ───────── 시작 · 라우팅
-const TAB = { member: 'members', memberform: 'members', approvals: 'members', me: 'fees', event: 'events', eventform: 'events', attend: 'events', ledgerform: 'fees',
+const TAB = { members: 'more', member: 'more', memberform: 'more', approvals: 'more', me: 'fees', post: 'board', postform: 'board', event: 'events', eventform: 'events', attend: 'events', ledgerform: 'fees',
   trip: 'trips', tripform: 'trips', apply: 'trips', catches: 'trips', catchform: 'trips', rank: 'trips', notices: 'more', noticeform: 'more', stats: 'more', backup: 'more', import: 'more', profile: 'more',
   rewards: 'more', bank: 'more', passwords: 'more', audit: 'more' };
-const ROOT = ['home', 'members', 'events', 'fees', 'trips', 'catches', 'rank', 'more'];
+const ROOT = ['home', 'members', 'events', 'fees', 'trips', 'catches', 'rank', 'more', 'chat', 'board'];
 function route() {
   const [name, arg] = decodeURIComponent(location.hash).replace(/^#\/?/, '').split('/');
   if (!me || me.status !== 'approved') return [name === 'signup' && !me ? 'signup' : me ? 'waiting' : 'login'];
@@ -1446,6 +1608,7 @@ async function boot() {
       $('#feeTab').textContent = isStaff() ? '회비' : '내 기록';
       registerPush();
       checkVersion();
+      subscribeChat(); countUnread();
     }
   }
   render();
@@ -1464,7 +1627,7 @@ if (NATIVE) {
     if ($('#viewer').style.display === 'flex') return $('#viewer').click();
     if (location.hash && location.hash !== '#/') history.back(); else Cap.Plugins.App.exitApp();
   });
-  Cap.Plugins.App.addListener('appStateChange', s => { if (s.isActive && me?.status === 'approved') refresh() });
+  Cap.Plugins.App.addListener('appStateChange', s => { if (s.isActive && me?.status === 'approved') { refresh(); countUnread() } });
 }
 boot();
 </script>
