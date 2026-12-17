@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>바다생활낚시 SLF</title>
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#eef3f7;--ink:#1b2b3a;--muted:#6b7c8c;--line:#e6edf2;--navy:#0b3d63;--blue:#1769aa;--green:#1f8a4c;--red:#d14343;--orange:#c66a00}
+html{font-size:17px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans KR",sans-serif;line-height:1.45;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+body.dockpad{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+body.notabs{padding-bottom:30px}body.notabs nav.tabs{display:none}
+header{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,#0b4a78,#1580be);color:#fff;display:flex;align-items:center;gap:6px;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top));box-shadow:0 2px 8px #0b3d6330}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{display:block;font-size:.75rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{border:0;font:inherit;color:#fff;cursor:pointer}
+#back{background:none;font-size:1.9rem;line-height:1;padding:0 8px 4px 0;min-height:44px}
+#act{background:#ffffff2e;border-radius:10px;padding:8px 14px;font-weight:700;font-size:.9rem;min-height:40px;white-space:nowrap}
+main{padding:12px;max-width:720px;margin:auto}
+@media (min-width:1000px){main{max-width:900px}}
+button{font:inherit;border:0;border-radius:12px;font-weight:700;cursor:pointer;min-height:50px;padding:10px 14px;color:#fff;background:var(--navy)}
+button:disabled{opacity:.5}
+button.wide{width:100%;display:block;margin-bottom:12px}
+button.green{background:var(--green)}button.red{background:var(--red)}button.gray{background:#e9eff4;color:var(--ink)}
+button.outline{background:#fff;color:var(--navy);box-shadow:0 1px 3px #0b3d6318}
+button.sm{min-height:40px;padding:6px 14px;font-size:.88rem;border-radius:10px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0b3d6314}
+.ct{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.ct h2{font-size:1.05rem;margin:0}.ct small{color:var(--muted);font-size:.8rem}
+.g2,.g3{display:grid;gap:10px;margin-bottom:12px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.g2>button,.g3>button{margin:0}
+.stat{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 1px 3px #0b3d6314;min-width:0}
+.stat .l{font-size:.78rem;color:var(--muted);font-weight:600}
+.stat .v{font-size:1.35rem;font-weight:800;color:var(--navy);margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .s{font-size:.74rem;color:var(--muted)}
+.g3 .stat{text-align:center;padding:12px 6px}.g3 .stat .v{font-size:1.1rem}
+.v.red,.red{color:var(--red)!important}.v.green,.green-t{color:var(--green)!important}
+.rows>.r{display:flex;align-items:center;gap:10px;padding:12px 2px;border-top:1px solid var(--line)}
+.rows>.r:first-child{border-top:0}
+[data-go]{cursor:pointer}
+.grow{flex:1;min-width:0}.grow b{font-size:1rem}
+.sub{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.right{text-align:right;white-space:nowrap}.right b{display:block}.right small{font-size:.75rem;color:var(--muted)}
+.chip{display:inline-block;font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:6px;vertical-align:2px;margin-right:4px;white-space:nowrap}
+.c-blue{background:#e2effb;color:#1f6fb2}.c-orange{background:#fff0dc;color:#b4640a}.c-green{background:#e1f4e8;color:#1f8a4c}.c-red{background:#fde6e6;color:#c62828}.c-gray{background:#eef1f4;color:#5d6d7c}
+.chev{color:#b5c2cc;font-size:1.3rem}
+dl.kv{display:grid;grid-template-columns:84px 1fr;row-gap:8px;margin:4px 0}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}
+.avatar{width:42px;height:42px;flex:none;border-radius:50%;background:#e2effb;color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800}
+.thumb{width:56px;height:56px;flex:none;border-radius:12px;object-fit:cover;background:#e2effb;display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+.empty{color:var(--muted);text-align:center;padding:22px 0;margin:0}
+.seg{display:flex;background:#dde6ee;border-radius:12px;padding:4px;margin-bottom:12px;gap:4px}
+.seg button{flex:1;background:none;color:var(--muted);min-height:40px;border-radius:9px;padding:6px 4px;font-size:.9rem}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px #0b3d6320}
+.bar{display:flex;gap:8px;margin-bottom:12px}.bar>*{flex:1;min-width:0}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid #d3dee7;border-radius:12px;background:#fff;color:var(--ink);min-height:50px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
+input.big{font-size:1.3rem;letter-spacing:.08em;text-align:center}
+textarea{min-height:130px}
+label{display:block;font-weight:700;font-size:.9rem;margin:12px 0 5px;color:#3d5162}
+.chk{display:flex;align-items:center;gap:10px;margin:16px 0}.chk input{width:28px;height:28px;min-height:0;flex:none}
+.progress{height:7px;background:#e6edf2;border-radius:4px;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;background:var(--green);border-radius:4px}
+table.led{width:100%;border-collapse:collapse;font-size:.82rem}
+table.led th{background:#f2f6f9;color:var(--muted);text-align:left;padding:7px 5px;font-weight:600}
+table.led td{padding:9px 5px;border-top:1px solid var(--line);vertical-align:top}
+table.led td.n{text-align:right;white-space:nowrap}
+.sum{display:flex;justify-content:space-between;padding:10px 2px 0;border-top:1px solid var(--line);margin-top:6px}
+.warn{background:#fff6dd;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:.9rem}
+.photo{width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin-top:6px}
+.medal{width:2em;text-align:center;font-size:1.2rem;font-weight:800;color:var(--navy)}
+.logo{display:block;width:120px;height:120px;margin:10px auto 6px;border-radius:26px}
+.center{text-align:center}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs a{flex:1;text-align:center;padding:7px 0 6px;font-size:.7rem;color:#8796a3;text-decoration:none;font-weight:600}
+nav.tabs a span{display:block;font-size:1.35rem;line-height:1.3;filter:grayscale(1);opacity:.6}
+nav.tabs a.on{color:var(--navy);font-weight:800}nav.tabs a.on span{filter:none;opacity:1}
+.dock{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));padding:10px 12px;background:linear-gradient(#eef3f700,#eef3f7 30%);z-index:9}
+.dock button{width:100%;max-width:696px;display:block;margin:auto}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1b2b3ae6;color:#fff;padding:10px 20px;border-radius:22px;font-size:.9rem;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;max-width:80%}
+.toast.show{opacity:1}
+#busy{position:fixed;inset:0;background:#0003;display:none;align-items:center;justify-content:center;z-index:35;color:#fff;font-weight:700}
+#viewer{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;z-index:40}#viewer img{max-width:100%;max-height:100%}
+</style>
+</head>
+<body>
+<header><button id="back" hidden aria-label="뒤로">‹</button><div class="t"><h1 id="title"></h1><small id="subtitle"></small></div><button id="act" hidden></button></header>
+<main id="app"><p class="empty">불러오는 중…</p></main>
+<nav class="tabs" id="tabs">
+  <a href="#/" data-tab="home"><span>🏠</span>홈</a>
+  <a href="#/members" data-tab="members"><span>👥</span>회원</a>
+  <a href="#/events" data-tab="events"><span>📅</span>모임</a>
+  <a href="#/fees" data-tab="fees"><span>💰</span><b id="feeTab" style="font-weight:inherit">회비</b></a>
+  <a href="#/trips" data-tab="trips"><span>🐟</span>출조·조과</a>
+  <a href="#/more" data-tab="more"><span>☰</span>더보기</a>
+</nav>
+<div class="toast" id="toast"></div>
+<div id="busy">처리 중…</div>
+<div id="viewer"><img alt="조과 사진"></div>
+<input id="filepick" type="file" hidden>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+// ───────── 연결
+const CFG = window.SLF_CONFIG || {};
+const Cap = window.Capacitor, NATIVE = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+const sb = CFG.url && CFG.anonKey ? supabase.createClient(CFG.url, CFG.anonKey) : null;
+const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips: [], catches: [], notices: [], ledger: [] });
+let db = blank(), me = null, loadedAt = 0;
+const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
+const isPres = () => me?.role === 'president';
+const ROLE = { president: '회장', treasurer: '총무', member: '회원' };
+
+// ───────── 도우미
+const $ = s => document.querySelector(s), app = $('#app');
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) };
+const THIS_YEAR = String(new Date().getFullYear());
+const esc = (s = '') => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const won = n => (+n || 0).toLocaleString('ko-KR') + '원';
+const get = (k, id) => db[k].find(x => x.id === id);
+const mname = id => get('members', id)?.name || '(삭제된 회원)';
+const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+const byDateDesc = (a, b) => (b.date || '').localeCompare(a.date || '');
+const byDate = (a, b) => (a.date || '').localeCompare(b.date || '');
+const go = h => { location.hash = h };
+const digits = s => String(s || '').replace(/[^0-9]/g, '');
+const fmtPhone = p => { const d = digits(p); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : p || '' };
+const validPhone = p => /^01[0-9]{8,9}$/.test(digits(p));
+const phoneEmail = p => digits(p) + '@slf.app';  // 문자 인증(유료) 대신 번호를 로그인 아이디로 씀
+const fmtD = d => { if (!d) return '-'; const [y, m, dd] = d.split('-'); return `${y}.${m}.${dd}(${'일월화수목금토'[new Date(+y, m - 1, +dd).getDay()]})` };
+const fmtS = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '-';
+const chip = (t, c) => `<span class="chip ${c}">${t}</span>`;
+const typeChip = t => t === '정기동출' ? chip('정기', 'c-blue') : t === '번개' ? chip('번개', 'c-orange') : chip('출조', 'c-green');
+const empty = t => `<p class="empty">${t}</p>`;
+const formVals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
+const memberOpts = sel => db.members.slice().sort(byName).map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)}${m.active === false ? ' (휴면)' : ''}</option>`).join('');
+const years = () => [...new Set([THIS_YEAR, ...[...db.events, ...db.catches, ...db.ledger].map(x => (x.date || '').slice(0, 4)).filter(Boolean)])].sort().reverse();
+const yearSel = (id, val, all) => `<select id="${id}">${all ? `<option value="">전체 기간</option>` : ''}${years().map(y => `<option value="${y}" ${y === val ? 'selected' : ''}>${y}년</option>`).join('')}</select>`;
+const monthSel = (id, val) => `<select id="${id}"><option value="">전체 월</option>${Array.from({ length: 12 }, (_, i) => { const m = String(i + 1).padStart(2, '0'); return `<option value="${m}" ${m === val ? 'selected' : ''}>${i + 1}월</option>` }).join('')}</select>`;
+const stat = (l, v, s = '', cls = '', link = '') => `<div class="stat" ${link ? `data-go="${link}"` : ''}><div class="l">${l}</div><div class="v ${cls}">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+const seg = (items, cur) => `<div class="seg">${items.map(([v, t, attr]) => `<button class="${v === cur ? 'on' : ''}" ${attr}>${t}</button>`).join('')}</div>`;
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800) }
+const busy = on => { $('#busy').style.display = on ? 'flex' : 'none' };
+
+// 서버 오류를 쉬운 말로
+function errMsg(e) {
+  const m = e?.message || String(e);
+  if (/fetch|network|Failed to|Load failed/i.test(m)) return '인터넷 연결을 확인하세요.';
+  if (e?.code === '23503') return '관련 기록(참석·회비·조과)이 있어 삭제할 수 없습니다.\n회원은 "휴면"으로 바꾸세요.';
+  if (e?.code === '23505') return '이미 등록된 전화번호입니다.';
+  if (e?.code === '42501' || /row-level security|권한/.test(m)) return '권한이 없습니다.';
+  return m;
+}
+// 서버 작업 실행: 실패하면 알리고 null
+async function api(q, okMsg) {
+  busy(true);
+  try {
+    const { data, error } = await q;
+    if (error) throw error;
+    if (okMsg) toast(okMsg);
+    return data ?? true;
+  } catch (e) { alert(errMsg(e)); return null } finally { busy(false) }
+}
+// 서버 함수(slf-admin) 호출: 실패 이유를 한국어로 받아 알림
+async function adminCall(body) {
+  busy(true);
+  try {
+    const { data, error } = await sb.functions.invoke('slf-admin', { body });
+    if (!error) return data;
+    let msg = ''; try { msg = (await error.context.json()).error } catch {}
+    alert(msg || errMsg(error)); return null;
+  } finally { busy(false) }
+}
+async function fetchAll(table) {  // Supabase는 한 번에 1000줄까지라 나눠 받음
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from(table).select('*').range(from, from + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+const photoUrl = path => path ? sb.storage.from('photos').getPublicUrl(path).data.publicUrl : '';
+
+// 서버 데이터를 화면용 모양으로 (예전 휴대폰 저장 방식과 같은 모양이라 집계 코드를 그대로 씀)
+async function reload() {
+  const staff = isStaff();
+  const [mem, evs, att, pays, cats, nots, led] = await Promise.all([
+    fetchAll(staff ? 'members' : 'directory'), fetchAll('events'), fetchAll('attendance'), fetchAll('payments'),
+    fetchAll('catches'), fetchAll('notices'), staff ? fetchAll('ledger') : []]);
+  const d = blank();
+  for (const m of mem) {
+    const x = { id: m.id, name: m.name, phone: m.phone || '', grade: m.grade, role: m.role, active: m.active !== false, join: m.joined_on || '', memo: m.memo || '', user_id: m.user_id, phone_public: m.phone_public, status: m.status || 'approved', created_at: m.created_at };
+    if (x.id === me.id) Object.assign(x, { phone: me.phone, phone_public: me.phone_public, user_id: me.user_id });
+    (x.status === 'pending' ? d.pending : x.status === 'rejected' ? d.rejected : d.members).push(x);
+  }
+  const byEv = {};
+  for (const e of evs) {
+    if (e.kind === '출조') d.trips.push(byEv[e.id] = { id: e.id, kind: e.kind, name: e.title, date: e.date, place: e.place, memo: e.memo, apply: {}, rsvp: {} });
+    else d.events.push(byEv[e.id] = { id: e.id, type: e.kind, name: e.title, date: e.date, place: e.place, fee: e.fee, memo: e.memo, att: {}, rsvp: {}, pay: {} });
+  }
+  for (const a of att) {
+    const e = byEv[a.event_id]; if (!e) continue;
+    if (a.rsvp) e.rsvp[a.member_id] = a.rsvp;
+    if (e.apply) { if (a.rsvp === 'Y') e.apply[a.member_id] = true } else if (a.attended) e.att[a.member_id] = a.attended;
+  }
+  for (const p of pays) {
+    const e = byEv[p.event_id]; if (!e?.pay) continue;
+    const s = e.pay[p.member_id] ||= { amt: 0, date: '', rows: [] };
+    s.amt += p.amount; s.rows.push(p); if (p.paid_on > s.date) s.date = p.paid_on;
+  }
+  d.catches = cats.map(c => ({ id: c.id, mid: c.member_id, tripId: c.event_id || '', date: c.date, fish: c.fish, count: c.count, size: +c.size_cm, photo_path: c.photo_path, photo: photoUrl(c.photo_path), memo: c.memo }));
+  d.notices = nots.map(n => ({ id: n.id, title: n.title, body: n.body, date: n.date, pinned: n.pinned }));
+  d.ledger = led.map(l => ({ id: l.id, kind: l.kind, amt: l.amount, date: l.date, memo: l.memo, eventId: l.event_id || '' }));
+  db = d; loadedAt = Date.now();
+}
+async function refresh() { try { await reload() } catch (e) { alert(errMsg(e)) } rerender() }
+
+// 화면별 상태(검색어·필터)는 주소별로 기억
+const states = {};
+const st = (init = {}) => states[location.hash] ||= { q: '', f: '', ...init };
+let acts = {};
+function screen(title, sub, html, opt = {}) {
+  $('#title').textContent = title; $('#subtitle').textContent = sub || '';
+  $('#back').hidden = !opt.back;
+  const a = $('#act'); a.hidden = !opt.action;
+  if (opt.action) { a.textContent = opt.action[0]; a.onclick = () => typeof opt.action[1] === 'function' ? opt.action[1]() : go(opt.action[1]) }
+  document.body.classList.toggle('dockpad', !!opt.dock);
+  document.body.classList.toggle('notabs', !!opt.notabs);
+  app.innerHTML = html; acts = {};
+}
+async function del(q, msg, done = 'back') {
+  if (!confirm(msg || '삭제할까요? 되돌릴 수 없습니다.')) return;
+  if (await api(q, '삭제했습니다')) { await reload(); done === 'back' ? history.back() : rerender() }
+}
+const staffOnly = () => { if (isStaff()) return false; go('#/'); return true };
+
+// ───────── 집계
+const paidAmt = (e, mid) => +(e.pay?.[mid]?.amt) || 0;
+const owed = (e, mid) => e.fee > 0 && e.att?.[mid] === 'Y' ? Math.max(0, e.fee - paidAmt(e, mid)) : 0;
+const inYear = (date, y) => !y || (date || '').startsWith(y);
+const inPer = (date, y, m) => inYear(date, y) && (!m || (date || '').slice(5, 7) === m);
+const attN = e => Object.values(e.att || {}).filter(v => v === 'Y').length;
+const rsvpN = e => Object.values(e.rsvp || {}).filter(v => v === 'Y').length;
+const dueOf = e => Object.keys(e.att || {}).reduce((s, mid) => s + owed(e, mid), 0);
+const dueN = e => Object.keys(e.att || {}).filter(mid => owed(e, mid)).length;
+const paidOf = e => Object.values(e.pay || {}).reduce((s, p) => s + (+p.amt || 0), 0);
+function payState(e, mid) {
+  const p = paidAmt(e, mid), o = owed(e, mid);
+  return o ? (p ? chip('일부납부', 'c-orange') : chip('미납', 'c-red')) : p ? chip('납부완료', 'c-green') : '';
+}
+const attCount = (mid, y, m, type) => db.events.filter(e => e.att?.[mid] === 'Y' && inPer(e.date, y, m) && (!type || e.type === type)).length;
+function feeSummary(mid, y, m) {
+  let paid = 0, due = 0, dueList = [];
+  for (const e of db.events) if (inPer(e.date, y, m)) { paid += paidAmt(e, mid); const o = owed(e, mid); if (o) { due += o; dueList.push([e, o]) } }
+  return { paid, due, dueList };
+}
+// 가장 최근 모임부터 거꾸로 세어 연속 참석 횟수. 참석 체크를 안 한 모임과 앞으로 할 모임은 빼고 셈
+function streak(mid, type) {
+  const t = today(); let n = 0;
+  for (const e of db.events.filter(e => e.type === type && (e.date || '') <= t && Object.keys(e.att || {}).length).sort(byDateDesc)) { if (e.att[mid] !== 'Y') break; n++ }
+  return n;
+}
+const STREAK = 3;
+const streakBadge = mid => ['정기동출', '번개'].map(t => [t, streak(mid, t)]).filter(r => r[1] >= STREAK).map(([t, n]) => chip(`🔥 ${t === '정기동출' ? '정기' : t} ${n}연속`, 'c-red')).join('');
+
+const R = {};
+
+// ───────── 로그인 · 가입
+R.login = () => {
+  screen('바다생활낚시 SLF', '로그인', `<div class="card">
+    <img class="logo" src="icon.png" alt="SLF TEAM">
+    <form id="fm"><label>휴대폰 번호</label><input name="phone" inputmode="tel" autocomplete="username" placeholder="010-0000-0000" required>
+    <label>비밀번호 (숫자 6자리)</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
+    <button class="wide" style="margin:18px 0 8px">로그인</button></form>
+    <button class="wide outline" data-go="#/signup">처음이세요? 가입 신청</button>
+    <p class="sub center">비밀번호를 잊으셨으면 회장·총무에게 초기화를 부탁하세요.</p></div>
+    ${!NATIVE && /Android/i.test(navigator.userAgent) ? '<a class="btn" href="slf.apk" download style="display:block;text-align:center;text-decoration:none;background:var(--green);color:#fff;border-radius:12px;padding:14px;font-weight:700">📲 안드로이드 앱 내려받기</a>' : ''}`, { notabs: true });
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    if (!validPhone(v.phone)) return alert('휴대폰 번호를 확인하세요.');
+    busy(true);
+    const { error } = await sb.auth.signInWithPassword({ email: phoneEmail(v.phone), password: v.pw });
+    busy(false);
+    if (error) return alert(/Invalid login/i.test(error.message) ? '전화번호 또는 비밀번호가 틀렸습니다.' : errMsg(error));
+    boot();
+  };
+};
+R.signup = () => {
+  screen('가입 신청', '회장·총무가 승인하면 쓸 수 있습니다', `<form id="fm" class="card">
+    <label>이름 *</label><input name="name" required maxlength="30">
+    <label>휴대폰 번호 *</label><input name="phone" inputmode="tel" placeholder="010-0000-0000" required>
+    <label>비밀번호 (숫자 6자리) *</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required>
+    <label>비밀번호 한 번 더</label><input class="big" name="pw2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required>
+    <label class="chk"><input type="checkbox" name="pub"> 다른 회원에게 내 전화번호 보여주기</label>
+    <button class="wide" style="margin:10px 0 0">가입 신청</button></form>`, { back: true, notabs: true });
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    if (!validPhone(v.phone)) return alert('휴대폰 번호를 확인하세요. (010으로 시작하는 번호)');
+    if (!/^[0-9]{6}$/.test(v.pw)) return alert('비밀번호는 숫자 6자리로 정해 주세요.');
+    if (v.pw !== v.pw2) return alert('비밀번호가 서로 다릅니다. 다시 입력해 주세요.');
+    busy(true);
+    const { data, error } = await sb.auth.signUp({ email: phoneEmail(v.phone), password: v.pw, options: { data: { name: v.name, phone: digits(v.phone), phone_public: !!v.pub } } });
+    busy(false);
+    if (error) return alert(/registered|exists/i.test(error.message) ? '이미 가입된 번호입니다. 로그인해 주세요.' : errMsg(error));
+    if (!data.session) return alert('가입 신청은 되었지만 자동 로그인이 안 됐습니다. 로그인해 주세요.');
+    location.hash = '#/'; boot();
+  };
+};
+R.waiting = () => {
+  const rej = me?.status === 'rejected';
+  screen('바다생활낚시 SLF', rej ? '가입 거절' : '승인 대기 중', `<div class="card center">
+    <img class="logo" src="icon.png" alt="SLF TEAM">
+    <h2>${rej ? '가입이 승인되지 않았습니다' : '가입 신청이 접수되었습니다'}</h2>
+    <p>${rej ? '회장·총무에게 문의해 주세요.' : '회장·총무가 승인하면 바로 쓸 수 있습니다.<br>승인 후 아래 버튼을 눌러 주세요.'}</p>
+    <button class="wide" data-act="again">승인됐는지 확인</button><button class="wide gray" data-act="logout">로그아웃</button></div>`, { notabs: true });
+  acts.again = () => boot();
+  acts.logout = logout;
+};
+async function logout() {
+  if (!confirm('로그아웃할까요?')) return;
+  await unregisterPush();
+  await sb.auth.signOut(); me = null; db = blank(); location.hash = '#/'; boot();
+}
+
+// ───────── 홈
+R.home = () => {
+  const t = today(), ym = t.slice(0, 7), staff = isStaff();
+  const up = [...db.events.map(x => ({ x, k: x.type, link: '#/event/' + x.id })), ...db.trips.map(x => ({ x, k: '출조', link: '#/trip/' + x.id }))]
+    .filter(o => (o.x.date || '') >= t).sort((a, b) => byDate(a.x, b.x)).slice(0, 5);
+  const notes = db.notices.slice().sort((a, b) => (b.pinned - a.pinned) || byDateDesc(a, b)).slice(0, 2);
+  let cards;
+  if (staff) {
+    const mon = db.events.filter(e => (e.date || '').startsWith(ym));
+    const dueSet = new Set(); let due = 0;
+    for (const e of db.events) for (const mid in e.att || {}) { const o = owed(e, mid); if (o) { due += o; dueSet.add(mid) } }
+    const cs = db.catches.filter(c => inYear(c.date, THIS_YEAR));
+    cards = `${db.pending.length ? `<div class="warn" data-go="#/approvals">🔔 <b>가입 승인 대기 ${db.pending.length}명</b> — 눌러서 승인하세요</div>` : ''}
+      <div class="g2">
+      ${stat('활동 회원', db.members.filter(m => m.active).length + '명', `전체 ${db.members.length}명`, '', '#/members')}
+      ${stat('이번 달 모임', mon.length + '회', `정기 ${mon.filter(e => e.type === '정기동출').length} · 번개 ${mon.filter(e => e.type === '번개').length}`, '', '#/events')}
+      ${stat('회비 미납', won(due), `${dueSet.size}명 미납`, due ? 'red' : '', '#/fees')}
+      ${stat(`${THIS_YEAR}년 조과`, cs.reduce((s, c) => s + (+c.count || 0), 0) + '마리', `기록 ${cs.length}건`, '', '#/catches')}</div>
+      <div class="g2">
+      <button class="outline" data-act="newEv" data-t="정기동출">＋ 정기동출</button>
+      <button class="outline" data-act="newEv" data-t="번개">＋ 번개 등록</button>
+      <button class="outline" data-go="#/tripform/new">＋ 출조 등록</button>
+      <button class="outline" data-act="newCatch">＋ 조과 기록</button></div>`;
+  } else {
+    const fs = feeSummary(me.id, '');
+    cards = `<div class="g2">
+      ${stat(`${THIS_YEAR}년 내 참석`, attCount(me.id, THIS_YEAR) + '회', streakBadge(me.id) || '정기동출·번개', '', '#/me')}
+      ${stat('내 회비 미납', won(fs.due), fs.due ? `${fs.dueList.length}건` : '없음', fs.due ? 'red' : '', '#/me')}</div>
+      <button class="wide outline" data-act="newCatch">🐟 내 조과 기록하기</button>`;
+  }
+  const myRsvp = x => { const r = x.rsvp?.[me.id]; return r === 'Y' ? chip('신청함', 'c-green') : r === 'N' ? chip('불참', 'c-gray') : '' };
+  screen('🎣 바다생활낚시 SLF', `${me.name}님 · ${ROLE[me.role]}`, `${cards}
+    <div class="card"><div class="ct"><h2>📢 공지사항</h2><button class="sm gray" data-go="#/notices">전체</button></div>
+      <div class="rows">${notes.map(n => `<div class="r" data-go="#/notices"><div class="grow">${n.pinned ? chip('📌 고정', 'c-red') : ''}<b>${esc(n.title)}</b><div class="sub">${fmtD(n.date)}</div></div><span class="chev">›</span></div>`).join('') || empty('등록된 공지가 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>📅 다가오는 일정</h2></div>
+      <div class="rows">${up.map(({ x, k, link }) => `<div class="r" data-go="${link}"><div class="grow">${typeChip(k)}<b>${esc(x.name)}</b> ${myRsvp(x)}<div class="sub">${fmtD(x.date)} · ${esc(x.place || '장소 미정')}${x.fee ? ` · 회비 ${won(x.fee)}` : ''}</div></div>
+        <div class="right"><b>${rsvpN(x)}명</b><small>신청</small></div></div>`).join('') || empty('예정된 일정이 없습니다')}</div></div>`);
+  acts.newEv = d => { states.newType = d.t; go('#/eventform/new') };
+  acts.newCatch = () => { states.newTrip = ''; go('#/catchform/new') };
+};
+
+// ───────── 회원
+R.members = () => {
+  const s = st(), staff = isStaff();
+  const list = () => {
+    const q = s.q.toLowerCase();
+    const ms = db.members.filter(m => (m.name + (m.phone || '')).toLowerCase().includes(q) && (!s.f || (s.f === 'Y') === m.active)).sort(byName);
+    return `<div class="ct"><small>${ms.length}명</small></div><div class="rows">${ms.map(m => {
+      const link = staff || m.id === me.id ? `data-go="${m.id === me.id && !staff ? '#/me' : '#/member/' + m.id}"` : '';
+      const tel = digits(m.phone);
+      return `<div class="r" ${link}><div class="avatar">${esc(m.name.slice(0, 1))}</div>
+        <div class="grow"><b>${esc(m.name)}</b> ${m.grade ? chip(esc(m.grade), 'c-blue') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${staff && !m.user_id ? chip('앱 미가입', 'c-gray') : ''}${streakBadge(m.id)}
+          <div class="sub">${m.phone ? esc(fmtPhone(m.phone)) : staff ? '연락처 없음' : '연락처 비공개'}</div></div>
+        ${tel && !staff && m.id !== me.id ? `<a class="chip c-green" style="text-decoration:none;font-size:.85rem;padding:8px 12px" href="tel:${tel}">📞</a>` : link ? '<span class="chev">›</span>' : ''}</div>`;
+    }).join('') || empty('회원이 없습니다')}</div>`;
+  };
+  screen('회원', `활동 ${db.members.filter(m => m.active).length}명 · 전체 ${db.members.length}명`, `
+    ${staff && db.pending.length ? `<div class="warn" data-go="#/approvals">🔔 <b>가입 승인 대기 ${db.pending.length}명</b> — 눌러서 승인하세요</div>` : ''}
+    <div class="bar"><input id="q" type="search" placeholder="🔍 이름${staff ? '·전화번호' : ''} 검색" value="${esc(s.q)}"></div>
+    ${seg([['', '전체', 'data-act="f" data-v=""'], ['Y', '활동', 'data-act="f" data-v="Y"'], ['N', '휴면', 'data-act="f" data-v="N"']], s.f)}
+    <div class="card" id="list">${list()}</div>`, staff ? { action: ['＋ 등록', '#/memberform/new'] } : {});
+  $('#q').oninput = e => { s.q = e.target.value; $('#list').innerHTML = list() };
+  acts.f = d => { s.f = d.v; rerender() };
+};
+
+// 가입 승인 (회장·총무)
+R.approvals = () => {
+  if (staffOnly()) return;
+  const cand = p => db.members.filter(m => !m.user_id && m.name === p.name);
+  screen('가입 승인', `대기 ${db.pending.length}명`, `
+    <div class="card"><div class="ct"><h2>🔔 승인 대기</h2><small>${db.pending.length}명</small></div>
+      <div class="rows">${db.pending.map(p => `<div class="r" style="display:block">
+        <div><b>${esc(p.name)}</b> <span class="sub">${esc(fmtPhone(p.phone))} · ${fmtD((p.created_at || '').slice(0, 10))} 신청</span></div>
+        ${cand(p).map(c => `<button class="sm outline" style="margin-top:8px;width:100%" data-act="link" data-p="${p.id}" data-c="${c.id}">명단의 "${esc(c.name)}"${c.phone ? ` (${esc(fmtPhone(c.phone))})` : ''}와 같은 사람 → 합쳐서 승인</button>`).join('')}
+        <div class="g2" style="margin:8px 0 0"><button class="sm green" data-act="ok" data-id="${p.id}">승인</button><button class="sm red" data-act="no" data-id="${p.id}">거절</button></div></div>`).join('') || empty('승인 대기 중인 신청이 없습니다')}</div></div>
+    ${db.rejected.length ? `<div class="card"><div class="ct"><h2>거절한 신청</h2></div><div class="rows">${db.rejected.map(p => `<div class="r"><div class="grow"><b>${esc(p.name)}</b><div class="sub">${esc(fmtPhone(p.phone))}</div></div><button class="sm gray" data-act="ok" data-id="${p.id}">다시 승인</button></div>`).join('')}</div></div>` : ''}
+    <p class="sub">명단에 이미 있는 회원이 가입하면 같은 전화번호끼리는 자동으로 합쳐집니다. 번호가 없던 회원은 "합쳐서 승인"을 누르면 예전 참석·회비 기록이 그대로 이어집니다.</p>`, { back: true });
+  const after = async ok => { if (ok) { await reload(); rerender() } };
+  acts.ok = async d => after(await api(sb.from('members').update({ status: 'approved' }).eq('id', d.id), '승인했습니다'));
+  acts.no = async d => { if (confirm('가입을 거절할까요?')) after(await api(sb.from('members').update({ status: 'rejected' }).eq('id', d.id), '거절했습니다')) };
+  acts.link = async d => { if (confirm('두 사람이 같은 회원이 맞나요?\n기존 명단 회원에 이 가입 계정을 연결하고 승인합니다.')) after(await api(sb.rpc('link_account', { pending_id: d.p, roster_id: d.c }), '합쳐서 승인했습니다')) };
+};
+
+// 회원 상세 (회장·총무는 누구나, 일반 회원은 본인 = "내 기록")
+R.me = () => R.member(me.id);
+R.member = id => {
+  const staff = isStaff(), self = id === me.id;
+  if (!staff && !self) return go('#/members');
+  const m = get('members', id); if (!m) return go('#/members');
+  const s = st({ y: '' }), y = s.y, fs = feeSummary(id, y);
+  const trips = db.trips.filter(t => t.apply?.[id] && inYear(t.date, y) && (t.date || '') <= today()).length;
+  const cs = db.catches.filter(c => c.mid === id && inYear(c.date, y));
+  const feeEvs = db.events.filter(e => inYear(e.date, y) && (e.fee > 0 || e.pay?.[id]) && (e.att?.[id] === 'Y' || e.pay?.[id])).sort(byDateDesc);
+  const payRows = db.events.flatMap(e => (e.pay?.[id]?.rows || []).filter(() => inYear(e.date, y)).map(p => [e, p])).sort((a, b) => b[1].paid_on.localeCompare(a[1].paid_on));
+  const attended = db.events.filter(e => e.att?.[id] === 'Y' && inYear(e.date, y)).sort(byDateDesc);
+  const tel = digits(m.phone);
+  screen(self && !staff ? '내 기록' : m.name, `${m.grade || ''} · ${ROLE[m.role] || '회원'}${!m.active ? ' · 휴면' : ''}`, `
+    <div class="card"><dl class="kv">
+      <dt>이름</dt><dd><b>${esc(m.name)}</b></dd>
+      <dt>연락처</dt><dd>${m.phone ? `${esc(fmtPhone(m.phone))} ${tel && !self ? `<a href="tel:${tel}" class="chip c-green" style="text-decoration:none;font-size:.8rem;padding:4px 10px">📞 전화</a>` : ''}` : '-'}</dd>
+      ${staff ? `<dt>가입일</dt><dd>${fmtD(m.join)}</dd><dt>앱 계정</dt><dd>${m.user_id ? '가입함' : '없음 (명단만)'}</dd>${m.memo ? `<dt>메모</dt><dd>${esc(m.memo)}</dd>` : ''}` : ''}</dl></div>
+    <div class="bar">${yearSel('y', y, true)}</div>
+    <div class="g3">
+      ${stat('정기동출', attCount(id, y, '', '정기동출') + '회')}${stat('번개', attCount(id, y, '', '번개') + '회')}${stat('출조', trips + '회')}
+      ${stat('회비 납부', won(fs.paid), '', 'green')}${stat('미납', won(fs.due), '', fs.due ? 'red' : '')}${stat('조과', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
+    <div class="card"><div class="ct"><h2>🔥 지금 연속 참석</h2></div>
+      <div>정기동출 <b>${streak(id, '정기동출')}회</b> · 번개 <b>${streak(id, '번개')}회</b> ${streakBadge(id)}</div></div>
+    <div class="card"><div class="ct"><h2>💰 회비 장부</h2><small>${feeEvs.length}건</small></div>
+      ${feeEvs.length ? `<table class="led"><tr><th>날짜</th><th>모임</th><th class="n">회비</th><th class="n">납부</th><th>상태</th></tr>
+        ${feeEvs.map(e => { const p = e.pay?.[id]; return `<tr data-go="#/event/${e.id}"><td>${fmtS(e.date)}</td><td>${esc(e.name)}</td><td class="n">${won(e.fee)}</td><td class="n">${p ? won(p.amt) : '-'}</td><td>${payState(e, id)}</td></tr>` }).join('')}</table>
+        <div class="sum"><span>누적 납부액</span><b class="green-t">${won(fs.paid)}</b></div><div class="sum" style="border:0"><span>미납액</span><b class="${fs.due ? 'red' : ''}">${won(fs.due)}</b></div>` : empty('회비 기록이 없습니다')}</div>
+    <div class="card"><div class="ct"><h2>🧾 납부 내역</h2><small>${payRows.length}건</small></div>
+      <div class="rows">${payRows.map(([e, p]) => `<div class="r" data-go="#/event/${e.id}"><div class="grow"><b>${fmtD(p.paid_on)} · ${won(p.amount)}</b><div class="sub">${esc(e.name)} (${e.type}, ${fmtD(e.date)})</div></div></div>`).join('') || empty('납부 기록이 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>📅 참석 기록</h2><small>${attended.length}회</small></div>
+      <div class="rows">${attended.map(e => `<div class="r" data-go="#/event/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${fmtD(e.date)}</div></div><span class="chev">›</span></div>`).join('') || empty('참석 기록이 없습니다')}</div></div>
+    ${staff && m.user_id && !self ? '<button class="wide outline" data-act="pw">🔑 비밀번호 초기화</button>' : ''}
+    ${staff && !self ? '<button class="wide red" data-act="del">회원 삭제</button>' : ''}`,
+    { back: true, action: staff ? ['수정', '#/memberform/' + id] : self ? ['내 정보', '#/profile'] : null });
+  $('#y').onchange = e => { s.y = e.target.value; rerender() };
+  acts.pw = async () => {
+    const pw = prompt(`${m.name} 회원의 새 비밀번호 (숫자 6자리)\n정한 번호를 회원에게 알려 주세요.`); if (pw === null) return;
+    if (!/^[0-9]{6}$/.test(pw)) return alert('숫자 6자리로 입력하세요.');
+    if (await adminCall({ action: 'reset_password', member_id: id, password: pw })) alert(`비밀번호를 ${pw}(으)로 바꿨습니다.\n회원에게 알려 주세요.`);
+  };
+  acts.del = () => del(sb.from('members').delete().eq('id', id), `${m.name} 회원을 삭제할까요?\n참석·회비·조과 기록이 있으면 삭제되지 않습니다.\n그만둔 회원은 "수정"에서 활동을 끄세요(휴면).`);
+};
+
+R.memberform = id => {
+  if (staffOnly()) return;
+  const m = get('members', id) || { active: true, join: today(), role: 'member', grade: '정회원' };
+  const grades = [...new Set(['정회원', '임원', '신입', ...db.members.map(x => x.grade).filter(Boolean)])];
+  screen(m.id ? '회원 수정' : '회원 등록', m.id ? m.name : '앱을 안 쓰는 회원도 등록할 수 있습니다', `<form id="fm" class="card">
+    <label>이름 *</label><input name="name" required maxlength="30" value="${esc(m.name || '')}">
+    <label>휴대폰 번호</label><input name="phone" inputmode="tel" value="${esc(fmtPhone(m.phone))}" placeholder="010-0000-0000">
+    <p class="sub">번호를 넣어 두면 그 회원이 나중에 앱에 가입할 때 자동으로 연결됩니다.</p>
+    <label>가입일</label><input name="join" type="date" value="${esc(m.join || '')}">
+    <label>등급</label><input name="grade" list="grades" value="${esc(m.grade || '')}"><datalist id="grades">${grades.map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+    ${isPres() ? `<label>권한</label><select name="role">${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === m.role ? 'selected' : ''}>${v}${k === 'president' ? ' (전체 관리)' : k === 'treasurer' ? ' (회원·회비·출석·공지 관리)' : ' (조회·본인 것만)'}</option>`).join('')}</select>` : ''}
+    <label class="chk"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> 활동 회원 (끄면 휴면)</label>
+    <label class="chk"><input type="checkbox" name="pub" ${m.phone_public ? 'checked' : ''}> 다른 회원에게 연락처 공개 (본인 동의 시)</label>
+    <label>메모</label><input name="memo" value="${esc(m.memo || '')}">
+    <button class="wide" style="margin:18px 0 0">저장</button></form>`, { back: true });
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    if (v.phone && !validPhone(v.phone)) return alert('휴대폰 번호를 확인하세요.');
+    const row = { name: v.name, phone: v.phone ? digits(v.phone) : null, joined_on: v.join || null, grade: v.grade || '정회원', active: !!v.active, phone_public: !!v.pub, memo: v.memo };
+    if (isPres() && v.role) row.role = v.role;
+    const ok = await api(m.id ? sb.from('members').update(row).eq('id', m.id) : sb.from('members').insert(row), m.id ? '저장했습니다' : '등록했습니다');
+    if (ok) { await reload(); history.back() }
+  };
+};
+
+// 내 정보 (연락처 공개, 비밀번호 변경, 로그아웃)
+R.profile = () => {
+  screen('내 정보', `${me.name} · ${ROLE[me.role]}`, `
+    <div class="card"><dl class="kv"><dt>이름</dt><dd><b>${esc(me.name)}</b></dd><dt>휴대폰</dt><dd>${esc(fmtPhone(me.phone))}</dd><dt>등급</dt><dd>${esc(me.grade)}</dd><dt>권한</dt><dd>${ROLE[me.role]}</dd></dl></div>
+    <div class="card"><label class="chk" style="margin:4px 0"><input type="checkbox" id="pub" ${me.phone_public ? 'checked' : ''}> 다른 회원에게 내 전화번호 보여주기</label></div>
+    <form id="fm" class="card"><div class="ct"><h2>🔑 비밀번호 바꾸기</h2></div>
+      <label>새 비밀번호 (숫자 6자리)</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required>
+      <label>한 번 더</label><input class="big" name="pw2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required>
+      <button class="wide" style="margin:14px 0 0">비밀번호 바꾸기</button></form>
+    <button class="wide gray" data-act="logout">로그아웃</button>`, { back: true });
+  $('#pub').onchange = async e => { if (await api(sb.rpc('set_phone_public', { v: e.target.checked }), '저장했습니다')) { me.phone_public = e.target.checked; await reload() } else e.target.checked = !e.target.checked };
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    if (!/^[0-9]{6}$/.test(v.pw)) return alert('숫자 6자리로 정해 주세요.');
+    if (v.pw !== v.pw2) return alert('두 번 입력한 비밀번호가 다릅니다.');
+    if (await api(sb.auth.updateUser({ password: v.pw }), '비밀번호를 바꿨습니다')) e.target.reset();
+  };
+  acts.logout = logout;
+};
+
+// ───────── 모임 (정기동출·번개)
+R.events = () => {
+  const s = st(), t = today();
+  const evs = db.events.filter(e => !s.f || e.type === s.f);
+  const row = e => { const past = (e.date || '') < t; return `<div class="r" data-go="#/event/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${fmtD(e.date)} · ${esc(e.place || '장소 미정')}${e.fee ? ` · 회비 ${won(e.fee)}` : ''}</div></div>
+    <div class="right">${past ? `<b>${attN(e)}명</b>${isStaff() && e.fee && dueN(e) ? `<small class="red">미납 ${dueN(e)}</small>` : '<small>참석</small>'}` : `<b>${rsvpN(e)}명</b><small>신청</small>`}</div></div>` };
+  const up = evs.filter(e => (e.date || '') >= t).sort(byDate), past = evs.filter(e => (e.date || '') < t).sort(byDateDesc);
+  screen('모임', `정기동출 ${db.events.filter(e => e.type === '정기동출').length} · 번개 ${db.events.filter(e => e.type === '번개').length}`, `
+    ${seg([['', '전체', 'data-act="f" data-v=""'], ['정기동출', '정기동출', 'data-act="f" data-v="정기동출"'], ['번개', '번개', 'data-act="f" data-v="번개"']], s.f)}
+    <div class="card"><div class="ct"><h2>다가오는 모임</h2><small>${up.length}건</small></div><div class="rows">${up.map(row).join('') || empty('예정된 모임이 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>지난 모임</h2><small>${past.length}건</small></div><div class="rows">${past.map(row).join('') || empty('없음')}</div></div>`,
+    isStaff() ? { action: ['＋ 등록', () => { states.newType = s.f || '번개'; go('#/eventform/new') }] } : {});
+  acts.f = d => { s.f = d.v; rerender() };
+};
+
+R.eventform = id => {
+  if (staffOnly()) return;
+  const e = get('events', id) || get('trips', id) || { type: states.newType || '번개', date: today(), fee: 0 };
+  const kind = e.kind || e.type;
+  screen(e.id ? '일정 수정' : `${kind} 등록`, e.name || '', `<form id="fm" class="card">
+    <label>종류</label><select name="kind">${['번개', '정기동출', '출조'].map(k => `<option ${k === kind ? 'selected' : ''}>${k}</option>`).join('')}</select>
+    <label>이름 *</label><input name="title" required value="${esc(e.name || '')}" placeholder="예: 12월 방파제 번개">
+    <label>날짜 *</label><input name="date" type="date" required value="${esc(e.date || '')}">
+    <label>장소</label><input name="place" value="${esc(e.place || '')}">
+    <label>1인 회비 (원, 없으면 0)</label><input name="fee" type="number" inputmode="numeric" min="0" step="1000" value="${+e.fee || 0}">
+    <label>메모</label><textarea name="memo" style="min-height:90px">${esc(e.memo || '')}</textarea>
+    <button class="wide" style="margin:18px 0 0">저장</button></form>`, { back: true });
+  $('#fm').onsubmit = async ev => {
+    ev.preventDefault(); const v = formVals(ev.target); v.fee = Math.max(0, parseInt(v.fee) || 0);
+    if (e.id) { if (await api(sb.from('events').update(v).eq('id', e.id), '저장했습니다')) { await reload(); history.back() } return }
+    const r = await api(sb.from('events').insert(v).select('id').single());
+    if (!r) return;
+    await reload();
+    const link = v.kind === '출조' ? '#/trip/' : '#/event/';
+    toast(v.kind === '출조' ? '등록했습니다' : '등록했습니다. 참석자를 체크하세요');
+    location.replace(link + r.id);
+    if (v.kind !== '출조') setTimeout(() => go('#/attend/' + r.id));
+  };
+};
+R.tripform = id => { if (id === 'new') states.newType = '출조'; R.eventform(id) };
+
+// 회원 본인의 참석 신청 버튼
+const rsvpBox = (x, past) => {
+  const r = x.rsvp?.[me.id];
+  if (past) return `<div class="card"><div class="ct"><h2>내 신청</h2></div><div>${r === 'Y' ? '참석 신청했습니다' : r === 'N' ? '불참으로 표시했습니다' : '신청하지 않았습니다'} <span class="sub">(지난 일정)</span></div></div>`;
+  return `<div class="card"><div class="ct"><h2>🙋 참석하시나요?</h2>${r ? `<small>${r === 'Y' ? '참석 신청함' : '불참'}</small>` : ''}</div>
+    <div class="g2" style="margin:0"><button class="${r === 'Y' ? 'green' : 'gray'}" data-act="rsvp" data-v="Y">${r === 'Y' ? '✔ ' : ''}참석할게요</button><button class="${r === 'N' ? 'red' : 'gray'}" data-act="rsvp" data-v="N">${r === 'N' ? '✔ ' : ''}못 가요</button></div></div>`;
+};
+async function setRsvp(x, v) {
+  const nv = x.rsvp[me.id] === v ? null : v;
+  if (await api(sb.from('attendance').upsert({ event_id: x.id, member_id: me.id, rsvp: nv }, { onConflict: 'event_id,member_id' }), nv === 'Y' ? '참석 신청했습니다' : nv === 'N' ? '불참으로 표시했습니다' : '신청을 취소했습니다')) { await reload(); rerender() }
+}
+const names = ids => ids.map(mname).sort((a, b) => a.localeCompare(b, 'ko')).map(esc).join(', ');
+
+R.event = id => {
+  const e = get('events', id); if (!e) return go('#/events');
+  const staff = isStaff(), past = (e.date || '') < today();
+  const ids = [...new Set([...Object.keys(e.att).filter(k => e.att[k] === 'Y'), ...Object.keys(e.pay)])].sort((a, b) => mname(a).localeCompare(mname(b), 'ko'));
+  const n = attN(e), due = dueOf(e), dn = dueN(e), yes = Object.keys(e.rsvp).filter(k => e.rsvp[k] === 'Y');
+  const led = db.ledger.filter(l => l.eventId === id).sort(byDateDesc);
+  const myPay = !staff && e.fee && (e.att[me.id] === 'Y' || e.pay[me.id]) ? `<div class="card"><div class="ct"><h2>💰 내 회비</h2>${payState(e, me.id)}</div>
+    <div>회비 ${won(e.fee)} · 낸 금액 <b>${won(paidAmt(e, me.id))}</b>${owed(e, me.id) ? ` · <span class="red">미납 ${won(owed(e, me.id))}</span>` : ''}</div></div>` : '';
+  screen(e.name, `${e.type} · ${fmtD(e.date)}`, `
+    <div class="card"><dl class="kv"><dt>날짜</dt><dd>${fmtD(e.date)}</dd><dt>장소</dt><dd>${esc(e.place || '미정')}</dd><dt>회비</dt><dd>${e.fee ? `<b>${won(e.fee)}</b> (1인)` : '없음'}</dd>${e.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(e.memo)}</dd>` : ''}</dl></div>
+    ${rsvpBox(e, past)}${myPay}
+    <div class="card"><div class="ct"><h2>🙋 참석 신청</h2><small>${yes.length}명</small></div><div class="sub" style="font-size:.95rem">${names(yes) || '아직 없습니다'}</div></div>
+    ${staff ? `${e.fee ? `<div class="g3">${stat('받을 회비', won(e.fee * n))}${stat('납부', won(paidOf(e)), '', 'green')}${stat(`미납 ${dn}명`, won(due), '', due ? 'red' : '')}</div>` : ''}
+      <button class="wide" data-go="#/attend/${id}">✔ 실제 참석 체크 (${n}명)</button>
+      ${e.fee ? `<div class="card"><div class="ct"><h2>💰 회비 납부</h2><small>눌러서 납부/취소</small></div>
+        <div class="rows">${ids.map(mid => {
+          const p = e.pay[mid], o = owed(e, mid), done = p && !o;
+          return `<div class="r"><div class="grow"><b>${esc(mname(mid))}</b> ${payState(e, mid)}<div class="sub">${p ? `${won(p.amt)} 납부 · ${fmtD(p.date)}${o ? ` · <span class="red">${won(o)} 남음</span>` : ''}` : `<span class="red">미납 ${won(o)}</span>`}</div></div>
+            <button class="sm gray" data-act="amt" data-m="${mid}">금액</button><button class="sm ${done ? 'gray' : 'green'}" data-act="pay" data-m="${mid}">${done ? '취소' : '납부'}</button></div>`;
+        }).join('') || empty('실제 참석자를 먼저 체크하세요')}</div></div>
+        ${dn ? `<button class="wide green" data-act="payAll">미납자 전원 납부 처리 (${dn}명)</button>` : ''}`
+      : `<div class="card"><div class="ct"><h2>실제 참석자</h2><small>${n}명</small></div><div class="sub" style="font-size:.95rem">${names(ids) || '아직 체크하지 않았습니다'}</div></div>`}
+      ${led.length ? `<div class="card"><div class="ct"><h2>🧾 이 모임 입출금</h2></div><div class="rows">${led.map(ledRow).join('')}</div></div>` : ''}
+      <div class="g2"><button class="outline" data-act="led">＋ 지출/수입 기록</button><button class="red" data-act="del">모임 삭제</button></div>`
+    : n ? `<div class="card"><div class="ct"><h2>실제 참석자</h2><small>${n}명</small></div><div class="sub" style="font-size:.95rem">${names(Object.keys(e.att).filter(k => e.att[k] === 'Y'))}</div></div>` : ''}`,
+    { back: true, action: staff ? ['수정', '#/eventform/' + id] : null });
+  acts.rsvp = d => setRsvp(e, d.v);
+  const done = async (ok, msg) => { if (ok) { toast(msg); await reload(); rerender() } };
+  const markAtt = mid => e.att[mid] === 'Y' ? null : sb.from('attendance').upsert({ event_id: id, member_id: mid, attended: 'Y' }, { onConflict: 'event_id,member_id' });
+  acts.pay = async d => {
+    const p = e.pay[d.m];
+    if (p && !owed(e, d.m)) {
+      if (!confirm(`${mname(d.m)} 회원의 납부 기록을 취소할까요?`)) return;
+      return done(await api(sb.from('payments').delete().eq('event_id', id).eq('member_id', d.m)), '납부를 취소했습니다');
+    }
+    const a = markAtt(d.m); if (a && !await api(a)) return;
+    done(await api(sb.from('payments').insert({ event_id: id, member_id: d.m, amount: owed(e, d.m) || e.fee, paid_on: today() })), `${mname(d.m)} 납부 처리했습니다`);
+  };
+  acts.amt = async d => {
+    const s = prompt(`${mname(d.m)} 회원이 낸 금액 합계 (원)`, paidAmt(e, d.m) || e.fee); if (s === null) return;
+    const amt = Math.max(0, parseInt(digits(s)) || 0);
+    if (!await api(sb.from('payments').delete().eq('event_id', id).eq('member_id', d.m))) return;
+    if (amt) { const a = markAtt(d.m); if (a && !await api(a)) return; await api(sb.from('payments').insert({ event_id: id, member_id: d.m, amount: amt, paid_on: today() })) }
+    done(true, '저장했습니다');
+  };
+  acts.payAll = async () => {
+    const list = Object.keys(e.att).filter(mid => owed(e, mid));
+    if (!confirm(`미납자 ${list.length}명(${list.map(mname).join(', ')})을 모두 납부 처리할까요?`)) return;
+    done(await api(sb.from('payments').insert(list.map(mid => ({ event_id: id, member_id: mid, amount: owed(e, mid), paid_on: today() })))), `${list.length}명 납부 처리했습니다`);
+  };
+  acts.led = () => { states.ledgerEvent = id; go('#/ledgerform/new') };
+  acts.del = () => del(sb.from('events').delete().eq('id', id), `"${e.name}"을(를) 삭제할까요?\n참석 기록도 함께 지워집니다.\n(회비 납부 기록이 있으면 삭제되지 않습니다)`);
+};
+
+// 실제 참석 체크 / 출조 참석 신청 체크 (회장·총무)
+function checkScreen({ title, sub, x, field, buttons }) {
+  const s = st(), map = field === 'attended' ? x.att : x.rsvp;
+  const one = buttons.length === 1;
+  const shown = () => db.members.filter(m => (m.active || map[m.id]) && m.name.toLowerCase().includes(s.q.toLowerCase())
+    && (!s.f || (s.f === '-' ? !map[m.id] : map[m.id] === s.f))).sort(byName);
+  const count = () => Object.values(map).filter(v => v === 'Y').length;
+  const hint = m => field === 'attended' && x.rsvp[m.id] ? chip(x.rsvp[m.id] === 'Y' ? '신청함' : '불참신청', x.rsvp[m.id] === 'Y' ? 'c-green' : 'c-gray') : '';
+  const list = () => `<div class="rows">${shown().map(m => `<div class="r"><div class="avatar">${esc(m.name.slice(0, 1))}</div><div class="grow"><b>${esc(m.name)}</b> ${hint(m)}</div>
+    ${buttons.map(([v, t, cls]) => { const on = map[m.id] === v; return `<button class="sm ${on ? cls : 'gray'}" data-act="tog" data-m="${m.id}" data-v="${v}">${on && one ? '✔ ' : ''}${t}</button>` }).join('')}</div>`).join('') || empty('해당하는 회원이 없습니다')}</div>`;
+  screen(title, sub, `
+    <div class="bar"><input id="q" type="search" placeholder="🔍 이름 검색" value="${esc(s.q)}"></div>
+    ${seg([['', '전체', 'data-act="f" data-v=""'], ...buttons.map(([v, t]) => [v, t, `data-act="f" data-v="${v}"`]), ['-', '미체크', 'data-act="f" data-v="-"']], s.f)}
+    <div class="card" id="list">${list()}</div>
+    <div class="dock"><button class="green" data-act="done" id="done">완료 · ${buttons[0][1]} ${count()}명</button></div>`, { back: true, dock: true });
+  $('#q').oninput = e => { s.q = e.target.value; $('#list').innerHTML = list() };
+  acts.f = d => { s.f = d.v; rerender() };
+  acts.tog = async d => {
+    const old = map[d.m], nv = old === d.v ? null : d.v;
+    if (nv) map[d.m] = nv; else delete map[d.m];  // 먼저 화면에 반영하고 서버에 저장
+    $('#list').innerHTML = list(); $('#done').textContent = `완료 · ${buttons[0][1]} ${count()}명`;
+    const { error } = await sb.from('attendance').upsert({ event_id: x.id, member_id: d.m, [field]: nv }, { onConflict: 'event_id,member_id' });
+    if (error) { if (old) map[d.m] = old; else delete map[d.m]; $('#list').innerHTML = list(); alert(errMsg(error)) }
+    else if (x.apply) { if (nv === 'Y') x.apply[d.m] = true; else delete x.apply[d.m] }
+  };
+  acts.done = async () => { toast('저장했습니다'); await reload(); history.back() };
+}
+R.attend = id => {
+  if (staffOnly()) return;
+  const e = get('events', id); if (!e) return go('#/events');
+  checkScreen({ title: '실제 참석 체크', sub: `${e.name} · ${fmtD(e.date)}`, x: e, field: 'attended', buttons: [['Y', '참석', 'green'], ['N', '불참', 'red']] });
+};
+R.apply = id => {
+  if (staffOnly()) return;
+  const x = get('trips', id); if (!x) return go('#/trips');
+  checkScreen({ title: '참석 신청 체크', sub: `${x.name} · ${fmtD(x.date)}`, x, field: 'rsvp', buttons: [['Y', '신청', 'green']] });
+};
+
+// ───────── 회비 장부 (회장·총무) / 내 회비 (회원)
+const ledRow = l => `<div class="r" data-go="#/ledgerform/${l.id}"><div class="grow">${chip(l.kind, l.kind === '수입' ? 'c-green' : 'c-red')}<b>${esc(l.memo || '')}</b><div class="sub">${fmtD(l.date)}${l.eventId && get('events', l.eventId) ? ' · ' + esc(get('events', l.eventId).name) : ''}</div></div>
+  <div class="right"><b class="${l.kind === '수입' ? 'green-t' : 'red'}">${l.kind === '수입' ? '+' : '-'}${won(l.amt)}</b></div></div>`;
+
+R.fees = () => {
+  if (!isStaff()) return R.member(me.id);
+  const s = st({ y: THIS_YEAR, m: '' }), per = d => inPer(d, s.y, s.m);
+  const evs = db.events.filter(e => per(e.date) && (e.fee > 0 || Object.keys(e.pay).length)).sort(byDateDesc);
+  const paid = evs.reduce((a, e) => a + paidOf(e), 0), due = evs.reduce((a, e) => a + dueOf(e), 0);
+  const led = db.ledger.filter(l => per(l.date)).sort(byDateDesc);
+  const inc = led.filter(l => l.kind === '수입').reduce((a, l) => a + l.amt, 0), exp = led.filter(l => l.kind === '지출').reduce((a, l) => a + l.amt, 0);
+  const debtors = db.members.map(m => ({ m, ...feeSummary(m.id, s.y, s.m) })).filter(r => r.due).sort((a, b) => b.due - a.due || byName(a.m, b.m));
+  screen('회비 장부', '회비 · 입출금', `
+    <div class="bar">${yearSel('y', s.y, true)}${monthSel('m', s.m)}</div>
+    <div class="g2">
+      ${stat('회비 납부', won(paid))}${stat('회비 미납', won(due), '', due ? 'red' : '')}
+      <div class="stat"><div class="l">기타 수입 / 지출</div><div class="s green-t" style="font-size:.95rem;font-weight:800">+${won(inc)}</div><div class="s red" style="font-size:.95rem;font-weight:800">-${won(exp)}</div></div>
+      ${stat('잔액 (납부+수입-지출)', won(paid + inc - exp), '', paid + inc - exp < 0 ? 'red' : '')}</div>
+    <div class="card"><div class="ct"><h2>🔴 미납자</h2><small>${debtors.length}명</small></div>
+      <div class="rows">${debtors.map(r => `<div class="r" data-go="#/member/${r.m.id}"><div class="grow"><b>${esc(r.m.name)}</b><div class="sub">${r.dueList.length}건 미납</div></div><div class="right"><b class="red">${won(r.due)}</b></div></div>`).join('') || empty('미납자가 없습니다 👍')}</div></div>
+    <div class="card"><div class="ct"><h2>⚡ 모임별 납부 현황</h2><small>${evs.length}건</small></div>
+      <div class="rows">${evs.map(e => { const p = paidOf(e), want = p + dueOf(e); return `<div class="r" data-go="#/event/${e.id}" style="display:block">
+        <div style="display:flex;gap:8px"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${fmtD(e.date)} · 1인 ${won(e.fee)} · ${attN(e)}명</div></div>
+        <div class="right"><b>${won(p)}</b>${dueOf(e) ? `<small class="red">미납 ${won(dueOf(e))}</small>` : '<small class="green-t">완납</small>'}</div></div>
+        <div class="progress"><i style="width:${want ? Math.round(p / want * 100) : 100}%"></i></div></div>` }).join('') || empty('회비가 있는 모임이 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>🧾 입출금 내역</h2><small>${led.length}건</small></div>
+      <div class="rows">${led.map(ledRow).join('') || empty('기록이 없습니다')}</div></div>`,
+    { action: ['＋ 입출금', () => { states.ledgerEvent = ''; go('#/ledgerform/new') }] });
+  $('#y').onchange = e => { s.y = e.target.value; rerender() };
+  $('#m').onchange = e => { s.m = e.target.value; rerender() };
+};
+
+R.ledgerform = id => {
+  if (staffOnly()) return;
+  const l = get('ledger', id) || { kind: '지출', date: today(), eventId: states.ledgerEvent || '' };
+  screen(l.id ? '입출금 수정' : '입출금 기록', '회비 외 수입·지출', `<form id="fm" class="card">
+    <label>구분</label><select name="kind"><option ${l.kind === '지출' ? 'selected' : ''}>지출</option><option ${l.kind === '수입' ? 'selected' : ''}>수입</option></select>
+    <label>내용 *</label><input name="memo" required value="${esc(l.memo || '')}" placeholder="예: 미끼 구입, 찬조금">
+    <label>금액 (원) *</label><input name="amount" type="number" inputmode="numeric" min="1" required value="${+l.amt || ''}">
+    <label>날짜</label><input name="date" type="date" value="${esc(l.date || today())}">
+    <label>관련 모임 (선택)</label><select name="event_id"><option value="">없음</option>${db.events.slice().sort(byDateDesc).map(e => `<option value="${e.id}" ${e.id === l.eventId ? 'selected' : ''}>${esc(e.date)} ${esc(e.name)}</option>`).join('')}</select>
+    <button class="wide" style="margin:18px 0 0">저장</button>
+    ${l.id ? '<button type="button" class="wide red" data-act="del">이 기록 삭제</button>' : ''}</form>`, { back: true });
+  acts.del = () => del(sb.from('ledger').delete().eq('id', l.id));
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    const row = { ...v, amount: Math.max(1, parseInt(v.amount) || 0), event_id: v.event_id || null, date: v.date || today() };
+    if (await api(l.id ? sb.from('ledger').update(row).eq('id', l.id) : sb.from('ledger').insert(row), '저장했습니다')) { await reload(); history.back() }
+  };
+};
+
+// ───────── 출조 · 조과 · 순위
+const tripSeg = cur => seg([['trips', '출조 일정', 'data-go="#/trips"'], ['catches', '조과 기록', 'data-go="#/catches"'], ['rank', '순위', 'data-go="#/rank"']], cur);
+
+R.trips = () => {
+  const t = today(), row = x => `<div class="r" data-go="#/trip/${x.id}"><div class="grow">${typeChip('출조')}<b>${esc(x.name)}</b> ${x.rsvp?.[me.id] === 'Y' ? chip('신청함', 'c-green') : ''}<div class="sub">${fmtD(x.date)} · ${esc(x.place || '장소 미정')}</div></div>
+    <div class="right"><b>${Object.keys(x.apply).length}명</b><small>신청</small></div></div>`;
+  const up = db.trips.filter(x => (x.date || '') >= t).sort(byDate), past = db.trips.filter(x => (x.date || '') < t).sort(byDateDesc);
+  screen('출조·조과', `출조 ${db.trips.length}건 · 조과 ${db.catches.length}건`, `${tripSeg('trips')}
+    <div class="card"><div class="ct"><h2>🚤 다가오는 출조</h2><small>${up.length}건</small></div><div class="rows">${up.map(row).join('') || empty('예정된 출조가 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>지난 출조</h2><small>${past.length}건</small></div><div class="rows">${past.map(row).join('') || empty('없음')}</div></div>`,
+    isStaff() ? { action: ['＋ 출조', '#/tripform/new'] } : {});
+};
+
+const catchRow = c => `<div class="r" ${isStaff() || c.mid === me.id ? `data-go="#/catchform/${c.id}"` : c.photo ? `data-act="view" data-src="${esc(c.photo)}"` : ''}>${c.photo ? `<img class="thumb" src="${esc(c.photo)}" loading="lazy" alt="">` : '<div class="thumb">🐟</div>'}
+  <div class="grow"><b>${esc(mname(c.mid))}</b> · ${esc(c.fish)}<div class="sub">${fmtD(c.date)} · ${+c.count || 0}마리${+c.size ? ` · 최대 ${+c.size}cm` : ''}${c.tripId && get('trips', c.tripId) ? ' · ' + esc(get('trips', c.tripId).name) : ''}</div></div>${isStaff() || c.mid === me.id ? '<span class="chev">›</span>' : ''}</div>`;
+
+R.trip = id => {
+  const x = get('trips', id); if (!x) return go('#/trips');
+  const staff = isStaff(), past = (x.date || '') < today();
+  const cs = db.catches.filter(c => c.tripId === id).sort(byDateDesc), n = Object.keys(x.apply).length;
+  screen(x.name, `출조 · ${fmtD(x.date)}`, `
+    <div class="card"><dl class="kv"><dt>날짜</dt><dd>${fmtD(x.date)}</dd><dt>장소</dt><dd>${esc(x.place || '미정')}</dd>${x.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(x.memo)}</dd>` : ''}</dl></div>
+    ${rsvpBox(x, past)}
+    <div class="g3">${stat('신청', n + '명')}${stat('조과 기록', cs.length + '건')}${stat('총 마릿수', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
+    ${staff ? `<button class="wide" data-go="#/apply/${id}">✔ 참석 신청 체크 (${n}명)</button>` : ''}
+    <div class="card"><div class="ct"><h2>신청자</h2><small>${n}명</small></div><div class="sub" style="font-size:.95rem">${names(Object.keys(x.apply)) || '아직 없습니다'}</div></div>
+    <div class="card"><div class="ct"><h2>🐟 조과</h2><button class="sm green" data-act="addc">＋ 조과 기록</button></div><div class="rows">${cs.map(catchRow).join('') || empty('조과 기록이 없습니다')}</div></div>
+    ${staff ? '<button class="wide red" data-act="del">출조 삭제</button>' : ''}`, { back: true, action: staff ? ['수정', '#/eventform/' + id] : null });
+  acts.rsvp = d => setRsvp(x, d.v);
+  acts.addc = () => { states.newTrip = id; go('#/catchform/new') };
+  acts.del = () => del(sb.from('events').delete().eq('id', id), `"${x.name}" 출조를 삭제할까요?\n(조과 기록은 남습니다)`);
+};
+
+R.catches = () => {
+  const s = st({ y: THIS_YEAR, f: '' }), cs = db.catches.filter(c => inYear(c.date, s.y) && (!s.f || c.mid === me.id)).sort(byDateDesc);
+  screen('출조·조과', `출조 ${db.trips.length}건 · 조과 ${db.catches.length}건`, `${tripSeg('catches')}
+    <div class="bar">${yearSel('y', s.y, true)}<select id="who"><option value="">모든 회원</option><option value="me" ${s.f ? 'selected' : ''}>내 조과만</option></select></div>
+    <div class="card"><div class="ct"><h2>🐟 조과 기록</h2><small>${cs.length}건 · ${cs.reduce((a, c) => a + (+c.count || 0), 0)}마리</small></div><div class="rows">${cs.map(catchRow).join('') || empty('조과 기록이 없습니다')}</div></div>`,
+    { action: ['＋ 조과', () => { states.newTrip = ''; go('#/catchform/new') }] });
+  $('#y').onchange = e => { s.y = e.target.value; rerender() };
+  $('#who').onchange = e => { s.f = e.target.value; rerender() };
+};
+
+R.catchform = id => {
+  const staff = isStaff();
+  const c = get('catches', id) || { date: today(), tripId: states.newTrip || '', count: 1, mid: me.id };
+  if (c.id && !staff && c.mid !== me.id) return history.back();
+  if (!c.id && c.tripId) c.date = get('trips', c.tripId)?.date || c.date;
+  let photo = c.photo || '', newPhoto = null;  // newPhoto: 새로 고른 사진(dataURL), '' = 사진 빼기
+  const fishes = [...new Set(['감성돔', '참돔', '우럭', '광어', '볼락', '농어', '벵에돔', '갑오징어', '쭈꾸미', '고등어', ...db.catches.map(x => x.fish).filter(Boolean)])];
+  const phHtml = () => photo ? `<img class="photo" src="${esc(photo)}" data-act="view" data-src="${esc(photo)}" alt="조과 사진">` : '';
+  screen(c.id ? '조과 수정' : '조과 기록', '', `<form id="fm" class="card">
+    ${staff ? `<label>회원 *</label><select name="mid" required><option value="">회원 선택</option>${memberOpts(c.mid)}</select>` : `<label>회원</label><div><b>${esc(mname(c.mid))}</b></div>`}
+    <label>날짜</label><input name="date" type="date" value="${esc(c.date || '')}">
+    <label>출조 (선택)</label><select name="tripId"><option value="">선택 안 함</option>${db.trips.slice().sort(byDateDesc).map(t => `<option value="${t.id}" ${t.id === c.tripId ? 'selected' : ''}>${esc(t.date)} ${esc(t.name)}</option>`).join('')}</select>
+    <label>어종 *</label><input name="fish" required list="fishes" value="${esc(c.fish || '')}"><datalist id="fishes">${fishes.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+    <div class="bar" style="margin:0"><div><label>마릿수</label><input name="count" type="number" inputmode="numeric" min="0" value="${+c.count || 0}"></div>
+      <div><label>최대 크기 (cm)</label><input name="size" type="number" inputmode="decimal" min="0" step="0.1" value="${+c.size || ''}"></div></div>
+    <label>메모</label><input name="memo" value="${esc(c.memo || '')}">
+    <label>사진</label><div id="ph">${phHtml()}</div>
+    <div class="g2" style="margin:8px 0 0"><button type="button" class="gray" data-act="pick">📷 사진 넣기</button><button type="button" class="gray" data-act="nophoto">사진 빼기</button></div>
+    <button class="wide" style="margin:18px 0 0">저장</button>
+    ${c.id ? '<button type="button" class="wide red" data-act="del">이 기록 삭제</button>' : ''}</form>`, { back: true });
+  acts.pick = () => pickFile('image/*', async f => { try { newPhoto = photo = await shrinkPhoto(f); $('#ph').innerHTML = phHtml() } catch { alert('사진을 열 수 없습니다.') } });
+  acts.nophoto = () => { newPhoto = ''; photo = ''; $('#ph').innerHTML = '' };
+  acts.del = async () => {
+    if (!confirm('이 조과 기록을 삭제할까요?')) return;
+    if (!await api(sb.from('catches').delete().eq('id', c.id), '삭제했습니다')) return;
+    if (c.photo_path) sb.storage.from('photos').remove([c.photo_path]);
+    await reload(); history.back();
+  };
+  $('#fm').onsubmit = async ev => {
+    ev.preventDefault(); const v = formVals(ev.target);
+    const mid = staff ? v.mid : c.mid;
+    const row = { member_id: mid, event_id: v.tripId || null, date: v.date || today(), fish: v.fish, count: Math.max(0, parseInt(v.count) || 0), size_cm: Math.max(0, +v.size || 0), memo: v.memo };
+    let oldPath = null;
+    if (newPhoto) {
+      const path = `${mid}/${crypto.randomUUID()}.jpg`;
+      if (!await api(sb.storage.from('photos').upload(path, await (await fetch(newPhoto)).blob(), { contentType: 'image/jpeg' }))) return;
+      row.photo_path = path; oldPath = c.photo_path;
+    } else if (newPhoto === '') { row.photo_path = null; oldPath = c.photo_path }
+    if (!await api(c.id ? sb.from('catches').update(row).eq('id', c.id) : sb.from('catches').insert(row), c.id ? '저장했습니다' : '등록했습니다')) return;
+    if (oldPath) sb.storage.from('photos').remove([oldPath]);
+    await reload(); history.back();
+  };
+};
+
+function shrinkPhoto(file) {  // 긴 변 1280px JPEG로 줄여 올림 (저장소·데이터 아끼기)
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1280 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(img.src);
+      ok(cv.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = no; img.src = URL.createObjectURL(file);
+  });
+}
+
+R.rank = () => {
+  const s = st({ y: THIS_YEAR, fish: '' });
+  const cs = db.catches.filter(c => inYear(c.date, s.y) && (!s.fish || c.fish === s.fish));
+  const big = cs.filter(c => +c.size > 0).sort((a, b) => b.size - a.size).slice(0, 10);
+  const sum = {}; for (const c of cs) sum[c.mid] = (sum[c.mid] || 0) + (+c.count || 0);
+  const most = Object.entries(sum).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const medal = i => ['🥇', '🥈', '🥉'][i] || i + 1;
+  const fishes = [...new Set(db.catches.map(c => c.fish).filter(Boolean))].sort();
+  screen('출조·조과', '최대어 · 최다 조과 순위', `${tripSeg('rank')}
+    <div class="bar">${yearSel('y', s.y, true)}<select id="fish"><option value="">모든 어종</option>${fishes.map(f => `<option ${f === s.fish ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+    <div class="card"><div class="ct"><h2>🐟 최대어 TOP 10</h2></div><div class="rows">${big.map((c, i) => `<div class="r" ${c.photo ? `data-act="view" data-src="${esc(c.photo)}"` : ''}><span class="medal">${medal(i)}</span><div class="grow"><b>${esc(mname(c.mid))}</b>${c.photo ? ' 📷' : ''}<div class="sub">${esc(c.fish)} · ${fmtD(c.date)}</div></div><div class="right"><b>${+c.size}cm</b></div></div>`).join('') || empty('크기 기록이 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>🎣 최다 조과 TOP 10</h2></div><div class="rows">${most.map(([mid, n], i) => `<div class="r"><span class="medal">${medal(i)}</span><div class="grow"><b>${esc(mname(mid))}</b></div><div class="right"><b>${n}마리</b></div></div>`).join('') || empty('조과 기록이 없습니다')}</div></div>`);
+  $('#y').onchange = e => { s.y = e.target.value; rerender() };
+  $('#fish').onchange = e => { s.fish = e.target.value; rerender() };
+};
+
+// ───────── 더보기
+R.more = () => {
+  const staff = isStaff();
+  const item = (icon, t, sub, link) => `<div class="r" data-go="${link}"><div class="thumb" style="width:44px;height:44px;font-size:1.3rem">${icon}</div><div class="grow"><b>${t}</b><div class="sub">${sub}</div></div><span class="chev">›</span></div>`;
+  screen('더보기', `${me.name} · ${ROLE[me.role]}`, `<div class="card"><div class="rows">
+    ${item('📢', '공지사항', `${db.notices.length}건`, '#/notices')}
+    ${item('📊', '참석 집계', '월별·연간 참석 횟수, 연속 참석', '#/stats')}
+    ${item('🏆', '순위', '최대어 · 최다 조과', '#/rank')}
+    ${item('🙂', '내 정보', '연락처 공개 · 비밀번호 바꾸기 · 로그아웃', '#/profile')}
+    </div></div>
+    ${staff ? `<div class="card"><div class="ct"><h2>🛠 관리</h2></div><div class="rows">
+      ${item('🔔', '가입 승인', `대기 ${db.pending.length}명`, '#/approvals')}
+      ${item('💾', '백업 · 엑셀 내보내기', '회원 명단 · 회비 장부 · 입출금', '#/backup')}
+      ${item('📲', '기존 기록 서버로 옮기기', '예전 앱(휴대폰 저장)의 기록 가져오기', '#/import')}
+      </div></div>` : ''}
+    <button class="wide gray" data-act="reload">🔄 새로고침</button>
+    <p class="sub center">바다생활낚시 SLF · 2.0</p>`);
+  acts.reload = async () => { busy(true); await refresh(); busy(false); toast('최신 내용으로 바꿨습니다') };
+};
+
+R.notices = () => {
+  const staff = isStaff();
+  screen('공지사항', `${db.notices.length}건`, db.notices.slice().sort((a, b) => (b.pinned - a.pinned) || byDateDesc(a, b)).map(n => `<div class="card"><div class="ct"><h2>${n.pinned ? '📌 ' : ''}${esc(n.title)}</h2></div><div class="sub">${fmtD(n.date)}</div>
+      <p style="white-space:pre-wrap;margin:10px 0">${esc(n.body || '')}</p>
+      <div class="g2" style="margin:0"><button class="sm gray" data-act="share" data-id="${n.id}">카톡 등으로 보내기</button>${staff ? `<button class="sm gray" data-go="#/noticeform/${n.id}">수정</button>` : ''}</div></div>`).join('') || `<div class="card">${empty('공지가 없습니다')}</div>`,
+    { back: true, action: staff ? ['＋ 쓰기', '#/noticeform/new'] : null });
+  acts.share = d => { const n = get('notices', d.id); shareText(`[바다생활낚시 SLF 공지]\n${n.title}\n\n${n.body || ''}`) };
+};
+
+R.noticeform = id => {
+  if (staffOnly()) return;
+  const n = get('notices', id) || { date: today() };
+  screen(n.id ? '공지 수정' : '공지 쓰기', '', `<form id="fm" class="card">
+    <label>제목 *</label><input name="title" required value="${esc(n.title || '')}">
+    <label>날짜</label><input name="date" type="date" value="${esc(n.date || today())}">
+    <label>내용</label><textarea name="body" style="min-height:220px">${esc(n.body || '')}</textarea>
+    <label class="chk"><input type="checkbox" name="pinned" ${n.pinned ? 'checked' : ''}> 맨 위에 고정</label>
+    ${n.id ? '' : '<label class="chk"><input type="checkbox" name="push" checked> 회원 휴대폰에 알림 보내기</label>'}
+    <button class="wide" style="margin:18px 0 0">저장</button>${n.id ? '<button type="button" class="wide red" data-act="del">이 공지 삭제</button>' : ''}</form>`, { back: true });
+  acts.del = () => del(sb.from('notices').delete().eq('id', n.id));
+  $('#fm').onsubmit = async ev => {
+    ev.preventDefault(); const v = formVals(ev.target);
+    const row = { title: v.title, body: v.body, date: v.date || today(), pinned: !!v.pinned };
+    if (!await api(n.id ? sb.from('notices').update(row).eq('id', n.id) : sb.from('notices').insert(row), '저장했습니다')) return;
+    if (!n.id && v.push) {
+      const r = await adminCall({ action: 'push_notice', title: '📢 ' + v.title, body: v.body });
+      if (r?.sent) toast(`${r.sent}명에게 알림을 보냈습니다`);
+    }
+    await reload(); history.back();
+  };
+};
+
+R.stats = () => {
+  const s = st({ y: THIS_YEAR, m: '', t: '' });
+  const hot = db.members.filter(m => streakBadge(m.id)).sort(byName);
+  const rows = db.members.map(m => [m, attCount(m.id, s.y, s.m, s.t)]).filter(r => r[1]).sort((a, b) => b[1] - a[1] || byName(a[0], b[0]));
+  const link = m => isStaff() || m.id === me.id ? `data-go="#/member/${m.id}"` : '';
+  screen('참석 집계', '월별 · 연간 참석 횟수', `
+    <div class="card"><div class="ct"><h2>🔥 ${STREAK}번 이상 연속 참석 중</h2><small>${hot.length}명</small></div>
+      <div class="rows">${hot.map(m => `<div class="r" ${link(m)}><div class="avatar">${esc(m.name.slice(0, 1))}</div><div class="grow"><b>${esc(m.name)}</b><div>${streakBadge(m.id)}</div></div></div>`).join('') || empty(`지금 ${STREAK}번 연속 참석 중인 회원이 없습니다`)}</div></div>
+    <div class="bar">${yearSel('y', s.y, false)}${monthSel('m', s.m)}</div>
+    ${seg([['', '전체', 'data-act="t" data-v=""'], ['정기동출', '정기동출', 'data-act="t" data-v="정기동출"'], ['번개', '번개', 'data-act="t" data-v="번개"']], s.t)}
+    <div class="card"><div class="ct"><h2>📊 참석 횟수</h2><small>${rows.length}명</small></div>
+      <div class="rows">${rows.map(([m, c], i) => `<div class="r" ${link(m)}><span class="medal">${i + 1}</span><div class="grow"><b>${esc(m.name)}</b></div><div class="right"><b>${c}회</b></div></div>`).join('') || empty('참석 기록이 없습니다')}</div></div>
+    ${isStaff() ? '<button class="wide outline" data-act="csv">📊 참석 집계 엑셀(CSV) 내보내기</button>' : ''}`, { back: true });
+  $('#y').onchange = e => { s.y = e.target.value; rerender() };
+  $('#m').onchange = e => { s.m = e.target.value; rerender() };
+  acts.t = d => { s.t = d.v; rerender() };
+  acts.csv = () => shareFile(`SLF참석집계_${s.y}.csv`, attendanceCsv(s.y));
+};
+
+// ───────── 백업 · 엑셀 (회장·총무)
+function csv(rows) { const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n') }
+const membersCsv = () => csv([['이름', '연락처', '가입일', '등급', '권한', '활동', '앱 가입', `${THIS_YEAR}년 참석`, '누적 납부액', '미납액', '메모'],
+  ...db.members.slice().sort(byName).map(m => { const f = feeSummary(m.id, ''); return [m.name, fmtPhone(m.phone), m.join, m.grade, ROLE[m.role], m.active ? '활동' : '휴면', m.user_id ? 'O' : '', attCount(m.id, THIS_YEAR), f.paid, f.due, m.memo] })]);
+function feesCsv() {
+  const rows = [['모임 날짜', '모임명', '종류', '회원', '회비', '납부액', '납부일', '상태']];
+  for (const e of db.events.slice().sort(byDate)) {
+    if (!e.fee && !Object.keys(e.pay).length) continue;
+    const ids = [...new Set([...Object.keys(e.att).filter(k => e.att[k] === 'Y'), ...Object.keys(e.pay)])];
+    for (const mid of ids.sort((a, b) => mname(a).localeCompare(mname(b), 'ko'))) {
+      const p = e.pay[mid], o = owed(e, mid), status = o ? (p ? '일부 납부' : '미납') : '납부';
+      if (!p) rows.push([e.date, e.name, e.type, mname(mid), e.fee, 0, '', status]);
+      else p.rows.forEach((r, i) => rows.push([e.date, e.name, e.type, mname(mid), i ? '' : e.fee, r.amount, r.paid_on, status]));
+    }
+  }
+  return csv(rows);
+}
+const ledgerCsv = () => csv([['날짜', '구분', '내용', '금액', '관련 모임'], ...db.ledger.slice().sort(byDate).map(l => [l.date, l.kind, l.memo, l.kind === '지출' ? -l.amt : l.amt, get('events', l.eventId)?.name || ''])]);
+const attendanceCsv = y => csv([['이름', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`), `${y}년 합계`, '정기동출', '번개'],
+  ...db.members.slice().sort(byName).map(m => [m.name, ...Array.from({ length: 12 }, (_, i) => attCount(m.id, y, String(i + 1).padStart(2, '0'))), attCount(m.id, y), attCount(m.id, y, '', '정기동출'), attCount(m.id, y, '', '번개')])]);
+
+async function shareFile(name, text) {
+  try {
+    if (!NATIVE) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); return true }
+    const r = await Cap.Plugins.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+    await Cap.Plugins.Share.share({ title: name, files: [r.uri], dialogTitle: '보낼 곳 선택' });
+    return true;
+  } catch (e) { if (!/cancel/i.test(e.message || '')) alert('보내기 실패: ' + (e.message || e)); return false }
+}
+async function shareText(text) {
+  if (NATIVE) { try { await Cap.Plugins.Share.share({ text, dialogTitle: '보낼 곳 선택' }) } catch {} }
+  else if (navigator.share) navigator.share({ text }).catch(() => {}); else { await navigator.clipboard?.writeText(text); toast('복사했습니다. 카톡에 붙여 넣으세요') }
+}
+function pickFile(accept, cb) {
+  const f = $('#filepick'); f.accept = accept; f.value = '';
+  f.onchange = () => f.files[0] && cb(f.files[0]); f.click();
+}
+
+R.backup = () => {
+  if (staffOnly()) return;
+  const d = today();
+  screen('백업 · 엑셀', '회장·총무 전용', `
+    <div class="card"><div class="ct"><h2>📊 엑셀(CSV) 내보내기</h2></div><p class="sub" style="font-size:.88rem">엑셀이나 구글 시트에서 열 수 있습니다.</p>
+      <div class="g2" style="margin:0"><button class="outline" data-act="mcsv">회원 명단</button><button class="outline" data-act="fcsv">회비 장부</button><button class="outline" data-act="lcsv">입출금</button><button class="outline" data-act="acsv">참석 집계</button></div></div>
+    <div class="card"><div class="ct"><h2>💾 전체 백업</h2></div><p class="sub" style="font-size:.88rem">무료 서버는 자동 백업이 없습니다. 한 달에 한 번쯤 백업 파일을 받아 구글 드라이브 등에 보관하세요. (사진은 서버에 남고 파일에는 사진 주소만 들어갑니다)</p>
+      <button class="wide" style="margin:0" data-act="backup">백업 파일 받기</button></div>`, { back: true });
+  acts.mcsv = () => shareFile(`SLF회원명단_${d}.csv`, membersCsv());
+  acts.fcsv = () => shareFile(`SLF회비장부_${d}.csv`, feesCsv());
+  acts.lcsv = () => shareFile(`SLF입출금_${d}.csv`, ledgerCsv());
+  acts.acsv = () => shareFile(`SLF참석집계_${THIS_YEAR}.csv`, attendanceCsv(THIS_YEAR));
+  acts.backup = async () => {
+    busy(true);
+    try {
+      const tables = ['members', 'events', 'attendance', 'payments', 'ledger', 'catches', 'notices'];
+      const data = Object.fromEntries(await Promise.all(tables.map(async t => [t, await fetchAll(t)])));
+      busy(false);
+      shareFile(`SLF서버백업_${d}.json`, JSON.stringify({ format: 'slf-server-1', exported: new Date().toISOString(), ...data }));
+    } catch (e) { busy(false); alert(errMsg(e)) }
+  };
+};
+
+// ───────── 예전 앱(휴대폰 저장) 기록 → 서버로 옮기기
+async function uuidFrom(s) {  // 같은 기록은 항상 같은 ID → 여러 번 옮겨도 중복되지 않음
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('slf:' + s))).slice(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  const x = [...h].map(b => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+// 예전 형식들(1.0~1.3 앱, 더 예전 웹앱)을 한 모양으로
+function migrateLocal(d) {
+  const out = { members: [], events: [], trips: [], catches: [], notices: [], ledger: [] };
+  if (Array.isArray(d.events)) Object.assign(out, d);
+  else {
+    out.members = (d.members || []).map(m => ({ ...m, active: true }));
+    out.events = (d.meetings || []).map(e => ({ id: e.id, type: e.type, name: e.name, date: e.date, place: e.place, fee: +e.fee || 0, att: {}, pay: Object.fromEntries((e.paid || []).map(mid => [mid, { amt: +e.fee || 0, date: e.date }])) }));
+    for (const t of d.trips || []) out.trips.push({ id: t.id, name: t.name, date: t.date, place: t.place, memo: t.memo, apply: {} });
+    out.notices = d.notices || [];
+  }
+  for (const e of out.events) if (e.type === '정기모임') e.type = '정기동출';
+  return out;
+}
+const isoDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
+
+async function importLocal(raw, log) {
+  const d = migrateLocal(raw), mapM = {}, mapE = {};
+  const up = async (table, rows, onConflict = 'id') => {
+    for (let i = 0; i < rows.length; i += 300) {
+      const { error } = await sb.from(table).upsert(rows.slice(i, i + 300), { onConflict });
+      if (error) throw new Error(`${table}: ${errMsg(error)}`);
+    }
+  };
+  // 회원: 서버 명단과 전화번호 → (없으면) 같은 이름으로 맞추고, 없으면 새로 추가
+  const server = [...db.members, ...db.pending];
+  const newMembers = [];
+  for (const m of d.members) {
+    if (!m.name?.trim()) continue;
+    const ph = validPhone(m.phone) ? digits(m.phone) : null;
+    const hit = (ph && server.find(s => s.phone === ph)) || (() => { const same = server.filter(s => s.name === m.name.trim()); return same.length === 1 ? same[0] : null })();
+    if (hit) { mapM[m.id] = hit.id; continue }
+    const id = await uuidFrom('m:' + m.id); mapM[m.id] = id;
+    newMembers.push({ id, name: m.name.trim().slice(0, 30), phone: ph, grade: m.grade || '정회원', active: m.active !== false, joined_on: isoDate(m.join), memo: m.memo || '' });
+  }
+  await up('members', newMembers); log(`회원 ${newMembers.length}명 추가 (기존 ${d.members.length - newMembers.length}명은 서버 명단과 연결)`);
+  const evRows = [];
+  for (const e of d.events) evRows.push({ id: mapE[e.id] = await uuidFrom('e:' + e.id), kind: e.type === '정기동출' ? '정기동출' : '번개', title: e.name || '모임', date: isoDate(e.date) || today(), place: e.place || '', fee: Math.max(0, +e.fee || 0), memo: e.memo || '' });
+  for (const t of d.trips) evRows.push({ id: mapE[t.id] = await uuidFrom('e:' + t.id), kind: '출조', title: t.name || '출조', date: isoDate(t.date) || today(), place: t.place || '', fee: 0, memo: t.memo || '' });
+  await up('events', evRows); log(`일정 ${evRows.length}건`);
+  const att = [];
+  for (const e of d.events) for (const [mid, v] of Object.entries(e.att || {})) if (mapM[mid] && (v === 'Y' || v === 'N')) att.push({ event_id: mapE[e.id], member_id: mapM[mid], attended: v });
+  for (const t of d.trips) for (const mid of Object.keys(t.apply || {})) if (mapM[mid]) att.push({ event_id: mapE[t.id], member_id: mapM[mid], rsvp: 'Y' });
+  await up('attendance', att, 'event_id,member_id'); log(`참석 기록 ${att.length}건`);
+  const pays = [];
+  for (const e of d.events) for (const [mid, p] of Object.entries(e.pay || {})) if (mapM[mid] && +p.amt > 0) pays.push({ id: await uuidFrom(`p:${e.id}:${mid}`), event_id: mapE[e.id], member_id: mapM[mid], amount: +p.amt, paid_on: isoDate(p.date) || isoDate(e.date) || today() });
+  await up('payments', pays); log(`회비 납부 ${pays.length}건`);
+  const led = [];
+  for (const l of d.ledger || []) if (+l.amt > 0) led.push({ id: await uuidFrom('l:' + l.id), kind: l.kind === '수입' ? '수입' : '지출', amount: +l.amt, date: isoDate(l.date) || today(), memo: l.memo || '', event_id: mapE[l.eventId] || null });
+  await up('ledger', led); log(`입출금 ${led.length}건`);
+  const cat = []; let skipped = 0;
+  for (const c of d.catches) {
+    const mid = mapM[c.mid]; if (!mid || !c.fish) { skipped++; continue }
+    const id = await uuidFrom('c:' + c.id); let photo_path = null;
+    if (c.photo?.startsWith('data:')) {
+      photo_path = `${mid}/${id}.jpg`;
+      const { error } = await sb.storage.from('photos').upload(photo_path, await (await fetch(c.photo)).blob(), { contentType: 'image/jpeg', upsert: true });
+      if (error) { photo_path = null; log('사진 1장 올리기 실패: ' + errMsg(error)) }
+    }
+    cat.push({ id, member_id: mid, event_id: mapE[c.tripId] || null, date: isoDate(c.date) || today(), fish: c.fish, count: Math.max(0, +c.count || 0), size_cm: Math.max(0, +c.size || 0), memo: c.memo || '', photo_path });
+  }
+  await up('catches', cat); log(`조과 ${cat.length}건${skipped ? ` (회원이 없는 ${skipped}건 제외)` : ''}`);
+  const nots = [];
+  for (const n of d.notices) if (n.title) nots.push({ id: await uuidFrom('n:' + n.id), title: n.title, body: n.body || '', date: isoDate(n.date) || today() });
+  await up('notices', nots); log(`공지 ${nots.length}건`);
+}
+
+R.import = async () => {
+  if (staffOnly()) return;
+  let local = null;
+  if (NATIVE) for (const path of ['slf.json', 'slf.json.new']) {
+    try { local = JSON.parse((await Cap.Plugins.Filesystem.readFile({ path, directory: 'DATA', encoding: 'utf8' })).data); break } catch {}
+  }
+  const n = local ? migrateLocal(local) : null;
+  screen('기존 기록 옮기기', '예전 앱 → 서버', `
+    ${n ? `<div class="card"><div class="ct"><h2>📲 이 휴대폰에 남은 예전 기록</h2></div>
+      <div>회원 ${n.members.length}명 · 모임 ${n.events.length}건 · 출조 ${n.trips.length}건 · 조과 ${n.catches.length}건 · 공지 ${n.notices.length}건</div>
+      <button class="wide green" style="margin:12px 0 0" data-act="go">이 기록을 서버로 옮기기</button></div>` : ''}
+    <div class="card"><div class="ct"><h2>📂 백업 파일로 옮기기</h2></div><p class="sub" style="font-size:.88rem">예전 앱에서 "백업 파일 보내기"로 받아 둔 파일(SLF백업_날짜.json)을 고르세요.</p>
+      <button class="wide gray" style="margin:0" data-act="file">백업 파일 고르기</button></div>
+    <div class="card"><p class="sub" style="font-size:.88rem">• 서버 명단에 같은 전화번호(없으면 같은 이름)의 회원이 있으면 그 회원으로 합칩니다.<br>• 여러 번 눌러도 같은 기록이 두 번 들어가지 않습니다.</p><div id="log" class="sub" style="white-space:pre-wrap"></div></div>`, { back: true });
+  const run = async data => {
+    if (!confirm('예전 기록을 서버로 옮길까요?')) return;
+    const logEl = $('#log'), log = t => { logEl.textContent += '✔ ' + t + '\n' };
+    busy(true);
+    try { await importLocal(data, log); await reload(); log('끝났습니다.'); toast('옮기기 완료') }
+    catch (e) { alert('옮기는 중 문제가 생겼습니다. 다시 눌러 주세요.\n' + (e.message || e)) }
+    finally { busy(false) }
+  };
+  acts.go = () => run(local);
+  acts.file = () => pickFile('', async f => {
+    try { const x = JSON.parse(await f.text()); if (!Array.isArray(x?.members)) throw 0; run(x) } catch { alert('올바른 백업 파일이 아닙니다.') }
+  });
+};
+
+// ───────── 푸시 알림 (Firebase 설정 후 config.js의 push: true)
+const Push = NATIVE && CFG.push ? Cap.Plugins.PushNotifications : null;
+let pushToken = null;
+async function registerPush() {
+  if (!Push) return;
+  try {
+    if (registerPush.done) return Push.register();  // 다시 로그인한 경우: 리스너는 한 번만
+    registerPush.done = true;
+    Push.addListener('registration', async t => { pushToken = t.value; await sb.from('push_tokens').upsert({ token: t.value, member_id: me.id, updated_at: new Date().toISOString() }) });
+    Push.addListener('pushNotificationActionPerformed', () => go('#/notices'));
+    let p = await Push.checkPermissions();
+    if (p.receive === 'prompt') p = await Push.requestPermissions();
+    if (p.receive === 'granted') await Push.register();
+  } catch (e) { console.warn('push', e) }
+}
+async function unregisterPush() { if (pushToken) await sb.from('push_tokens').delete().eq('token', pushToken) }
+
+// ───────── 시작 · 라우팅
+const TAB = { member: 'members', memberform: 'members', approvals: 'members', me: 'fees', event: 'events', eventform: 'events', attend: 'events', ledgerform: 'fees',
+  trip: 'trips', tripform: 'trips', apply: 'trips', catches: 'trips', catchform: 'trips', rank: 'trips', notices: 'more', noticeform: 'more', stats: 'more', backup: 'more', import: 'more', profile: 'more' };
+const ROOT = ['home', 'members', 'events', 'fees', 'trips', 'catches', 'rank', 'more'];
+function route() {
+  const [name, arg] = decodeURIComponent(location.hash).replace(/^#\/?/, '').split('/');
+  if (!me || me.status !== 'approved') return [name === 'signup' && !me ? 'signup' : me ? 'waiting' : 'login'];
+  return [R[name] && !['login', 'signup', 'waiting'].includes(name) ? name : 'home', arg];
+}
+function rerender() { const y = scrollY, [name, arg] = route(); R[name](arg); scrollTo(0, y) }
+async function render() {
+  const [name, arg] = route(), tab = TAB[name] || name;
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  if (me?.status === 'approved' && ROOT.includes(name) && Date.now() - loadedAt > 60000) { try { await reload() } catch {} }  // 1분 지나면 최신으로
+  R[name](arg); scrollTo(0, 0);
+}
+async function boot() {
+  if (!sb) { screen('설정 필요', '', '<div class="card">config.js에 Supabase 주소와 키를 넣어 주세요.</div>', { notabs: true }); return }
+  const { data: { session } } = await sb.auth.getSession();
+  me = null;
+  if (session) {
+    const { data, error } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle();
+    if (error) { screen('연결 오류', '', `<div class="card center"><p>${esc(errMsg(error))}</p><button class="wide" data-act="retry">다시 시도</button></div>`, { notabs: true }); acts.retry = boot; return }
+    me = data || { status: 'pending', name: '' };
+    if (me.status === 'approved') {
+      try { await reload() } catch (e) { screen('연결 오류', '', `<div class="card center"><p>${esc(errMsg(e))}</p><button class="wide" data-act="retry">다시 시도</button></div>`, { notabs: true }); acts.retry = boot; return }
+      $('#feeTab').textContent = isStaff() ? '회비' : '내 기록';
+      registerPush();
+    }
+  }
+  render();
+}
+window.addEventListener('hashchange', render);
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (a && a.dataset.act === 'view') { $('#viewer img').src = a.dataset.src || a.src; $('#viewer').style.display = 'flex'; return }
+  if (a && acts[a.dataset.act]) { e.preventDefault(); return acts[a.dataset.act](a.dataset) }
+  const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+});
+$('#viewer').onclick = () => { $('#viewer').style.display = 'none' };
+$('#back').onclick = () => history.back();
+if (NATIVE) {
+  Cap.Plugins.App.addListener('backButton', () => {
+    if ($('#viewer').style.display === 'flex') return $('#viewer').click();
+    if (location.hash && location.hash !== '#/') history.back(); else Cap.Plugins.App.exitApp();
+  });
+  Cap.Plugins.App.addListener('appStateChange', s => { if (s.isActive && me?.status === 'approved') refresh() });
+}
+boot();
+</script>
+</body>
+</html>
