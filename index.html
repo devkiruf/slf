@@ -106,11 +106,11 @@ nav.tabs a.on{color:var(--navy);font-weight:800}nav.tabs a.on span{filter:none;o
 const CFG = window.SLF_CONFIG || {};
 const Cap = window.Capacitor, NATIVE = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const sb = CFG.url && CFG.anonKey ? supabase.createClient(CFG.url, CFG.anonKey) : null;
-const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips: [], catches: [], notices: [], ledger: [] });
+const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips: [], catches: [], notices: [], ledger: [], rewards: [], settings: {} });
 let db = blank(), me = null, loadedAt = 0;
 const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
-const ROLE = { president: '회장', treasurer: '총무', member: '회원' };
+const ROLE = { president: '회장', treasurer: '부방장', member: '회원' };
 
 // ───────── 도우미
 const $ = s => document.querySelector(s), app = $('#app');
@@ -187,10 +187,12 @@ const photoUrl = path => path ? sb.storage.from('photos').getPublicUrl(path).dat
 // 서버 데이터를 화면용 모양으로 (예전 휴대폰 저장 방식과 같은 모양이라 집계 코드를 그대로 씀)
 async function reload() {
   const staff = isStaff();
-  const [mem, evs, att, pays, cats, nots, led] = await Promise.all([
+  const [mem, evs, att, pays, cats, nots, led, rews, sets] = await Promise.all([
     fetchAll(staff ? 'members' : 'directory'), fetchAll('events'), fetchAll('attendance'), fetchAll('payments'),
-    fetchAll('catches'), fetchAll('notices'), staff ? fetchAll('ledger') : []]);
+    fetchAll('catches'), fetchAll('notices'), staff ? fetchAll('ledger') : [], fetchAll('rewards'), fetchAll('settings')]);
   const d = blank();
+  d.rewards = rews.map(r => ({ id: r.id, mid: r.member_id, kind: r.kind, until: r.until_date, at: r.awarded_at }));
+  for (const s of sets) d.settings[s.key] = s.value;
   for (const m of mem) {
     const x = { id: m.id, name: m.name, phone: m.phone || '', grade: m.grade, role: m.role, active: m.active !== false, join: m.joined_on || '', memo: m.memo || '', user_id: m.user_id, phone_public: m.phone_public, status: m.status || 'approved', created_at: m.created_at };
     if (x.id === me.id) Object.assign(x, { phone: me.phone, phone_public: me.phone_public, user_id: me.user_id });
@@ -266,6 +268,40 @@ function streak(mid, type) {
 const STREAK = 3;
 const streakBadge = mid => ['정기동출', '번개'].map(t => [t, streak(mid, t)]).filter(r => r[1] >= STREAK).map(([t, n]) => chip(`🔥 ${t === '정기동출' ? '정기' : t} ${n}연속`, 'c-red')).join('');
 
+// 상품 증정: 마지막 증정 때 센 모임 다음부터 다시 연속 참석을 셈 (정기동출·번개 따로)
+function rewardStreak(mid, type) {
+  const last = db.rewards.filter(r => r.mid === mid && r.kind === type).reduce((m, r) => r.until > m ? r.until : m, '');
+  const t = today(); let n = 0, top = '';
+  for (const e of db.events.filter(e => e.type === type && (e.date || '') <= t && e.date > last && Object.keys(e.att).length).sort(byDateDesc)) {
+    if (e.att[mid] !== 'Y') break; if (!top) top = e.date; n++;
+  }
+  return { n, top };
+}
+const rewardDue = () => db.members.flatMap(m => ['정기동출', '번개'].map(k => ({ m, k, ...rewardStreak(m.id, k) }))).filter(x => x.n >= STREAK);
+const badgeN = (mid, kind) => db.rewards.filter(r => r.mid === mid && (!kind || r.kind === kind)).length;
+const badgeChip = mid => badgeN(mid) ? chip(`🏅 ${badgeN(mid)}`, 'c-orange') : '';
+
+// 회비 입금 계좌 (관리자가 입력, 회원은 보고 복사)
+const bankText = () => { const b = db.settings.bank_account; return b?.number ? `${b.bank || ''} ${b.number}`.trim() : '' };
+const bankCard = () => {
+  const b = db.settings.bank_account;
+  if (!b?.number) return isStaff() ? `<div class="warn" data-go="#/bank">💳 회비 입금 계좌가 아직 없습니다 — 눌러서 입력하세요</div>` : '';
+  return `<div class="card"><div class="ct"><h2>💳 회비 입금 계좌</h2>${isStaff() ? '<button class="sm gray" data-go="#/bank">수정</button>' : ''}</div>
+    <div style="font-size:1.15rem"><b>${esc(b.bank || '')} ${esc(b.number)}</b></div><div class="sub" style="font-size:.95rem">예금주 ${esc(b.holder || '-')}</div>
+    <button class="wide green" style="margin:10px 0 0" data-act="copyBank">📋 계좌번호 복사</button></div>`;
+};
+async function copyText(t, msg) {
+  try { await navigator.clipboard.writeText(t) }
+  catch { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove() }
+  toast(msg || '복사했습니다');
+}
+// 회원 비밀번호 바꿔주기 (회장·부방장)
+async function resetPw(m) {
+  const pw = prompt(`${m.name} 회원의 새 비밀번호 (숫자 6자리)\n정한 번호를 회원에게 알려 주세요.`); if (pw === null) return;
+  if (!/^[0-9]{6}$/.test(pw)) return alert('숫자 6자리로 입력하세요.');
+  if (await adminCall({ action: 'reset_password', member_id: m.id, password: pw })) alert(`${m.name} 회원의 비밀번호를 ${pw}(으)로 바꿨습니다.\n회원에게 알려 주세요.`);
+}
+
 const R = {};
 
 // ───────── 로그인 · 가입
@@ -276,7 +312,7 @@ R.login = () => {
     <label>비밀번호 (숫자 6자리)</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
     <button class="wide" style="margin:18px 0 8px">로그인</button></form>
     <button class="wide outline" data-go="#/signup">처음이세요? 가입 신청</button>
-    <p class="sub center">비밀번호를 잊으셨으면 회장·총무에게 초기화를 부탁하세요.</p></div>
+    <p class="sub center">비밀번호를 잊으셨으면 회장·부방장에게 초기화를 부탁하세요.</p></div>
     ${!NATIVE && /Android/i.test(navigator.userAgent) ? '<a class="btn" href="slf.apk" download style="display:block;text-align:center;text-decoration:none;background:var(--green);color:#fff;border-radius:12px;padding:14px;font-weight:700">📲 안드로이드 앱 내려받기</a>' : ''}`, { notabs: true });
   $('#fm').onsubmit = async e => {
     e.preventDefault(); const v = formVals(e.target);
@@ -289,7 +325,7 @@ R.login = () => {
   };
 };
 R.signup = () => {
-  screen('가입 신청', '회장·총무가 승인하면 쓸 수 있습니다', `<form id="fm" class="card">
+  screen('가입 신청', '회장·부방장가 승인하면 쓸 수 있습니다', `<form id="fm" class="card">
     <label>이름 *</label><input name="name" required maxlength="30">
     <label>휴대폰 번호 *</label><input name="phone" inputmode="tel" placeholder="010-0000-0000" required>
     <label>비밀번호 (숫자 6자리) *</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required>
@@ -314,7 +350,7 @@ R.waiting = () => {
   screen('바다생활낚시 SLF', rej ? '가입 거절' : '승인 대기 중', `<div class="card center">
     <img class="logo" src="icon.png" alt="SLF TEAM">
     <h2>${rej ? '가입이 승인되지 않았습니다' : '가입 신청이 접수되었습니다'}</h2>
-    <p>${rej ? '회장·총무에게 문의해 주세요.' : '회장·총무가 승인하면 바로 쓸 수 있습니다.<br>승인 후 아래 버튼을 눌러 주세요.'}</p>
+    <p>${rej ? '회장·부방장에게 문의해 주세요.' : '회장·부방장가 승인하면 바로 쓸 수 있습니다.<br>승인 후 아래 버튼을 눌러 주세요.'}</p>
     <button class="wide" data-act="again">승인됐는지 확인</button><button class="wide gray" data-act="logout">로그아웃</button></div>`, { notabs: true });
   acts.again = () => boot();
   acts.logout = logout;
@@ -337,7 +373,9 @@ R.home = () => {
     const dueSet = new Set(); let due = 0;
     for (const e of db.events) for (const mid in e.att || {}) { const o = owed(e, mid); if (o) { due += o; dueSet.add(mid) } }
     const cs = db.catches.filter(c => inYear(c.date, THIS_YEAR));
+    const due3 = rewardDue().length;
     cards = `${db.pending.length ? `<div class="warn" data-go="#/approvals">🔔 <b>가입 승인 대기 ${db.pending.length}명</b> — 눌러서 승인하세요</div>` : ''}
+      ${due3 ? `<div class="warn" data-go="#/rewards">🎁 <b>3번 연속 참석 상품 대상 ${due3}건</b> — 눌러서 확인하세요</div>` : ''}
       <div class="g2">
       ${stat('활동 회원', db.members.filter(m => m.active).length + '명', `전체 ${db.members.length}명`, '', '#/members')}
       ${stat('이번 달 모임', mon.length + '회', `정기 ${mon.filter(e => e.type === '정기동출').length} · 번개 ${mon.filter(e => e.type === '번개').length}`, '', '#/events')}
@@ -376,7 +414,7 @@ R.members = () => {
       const link = staff || m.id === me.id ? `data-go="${m.id === me.id && !staff ? '#/me' : '#/member/' + m.id}"` : '';
       const tel = digits(m.phone);
       return `<div class="r" ${link}><div class="avatar">${esc(m.name.slice(0, 1))}</div>
-        <div class="grow"><b>${esc(m.name)}</b> ${m.grade ? chip(esc(m.grade), 'c-blue') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${staff && !m.user_id ? chip('앱 미가입', 'c-gray') : ''}${streakBadge(m.id)}
+        <div class="grow"><b>${esc(m.name)}</b> ${m.grade ? chip(esc(m.grade), 'c-blue') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${staff && !m.user_id ? chip('앱 미가입', 'c-gray') : ''}${streakBadge(m.id)}${badgeChip(m.id)}
           <div class="sub">${m.phone ? esc(fmtPhone(m.phone)) : staff ? '연락처 없음' : '연락처 비공개'}</div></div>
         ${tel && !staff && m.id !== me.id ? `<a class="chip c-green" style="text-decoration:none;font-size:.85rem;padding:8px 12px" href="tel:${tel}">📞</a>` : link ? '<span class="chev">›</span>' : ''}</div>`;
     }).join('') || empty('회원이 없습니다')}</div>`;
@@ -390,7 +428,7 @@ R.members = () => {
   acts.f = d => { s.f = d.v; rerender() };
 };
 
-// 가입 승인 (회장·총무)
+// 가입 승인 (회장·부방장)
 R.approvals = () => {
   if (staffOnly()) return;
   const cand = p => db.members.filter(m => !m.user_id && m.name === p.name);
@@ -408,7 +446,7 @@ R.approvals = () => {
   acts.link = async d => { if (confirm('두 사람이 같은 회원이 맞나요?\n기존 명단 회원에 이 가입 계정을 연결하고 승인합니다.')) after(await api(sb.rpc('link_account', { pending_id: d.p, roster_id: d.c }), '합쳐서 승인했습니다')) };
 };
 
-// 회원 상세 (회장·총무는 누구나, 일반 회원은 본인 = "내 기록")
+// 회원 상세 (회장·부방장는 누구나, 일반 회원은 본인 = "내 기록")
 R.me = () => R.member(me.id);
 R.member = id => {
   const staff = isStaff(), self = id === me.id;
@@ -432,6 +470,10 @@ R.member = id => {
       ${stat('회비 납부', won(fs.paid), '', 'green')}${stat('미납', won(fs.due), '', fs.due ? 'red' : '')}${stat('조과', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
     <div class="card"><div class="ct"><h2>🔥 지금 연속 참석</h2></div>
       <div>정기동출 <b>${streak(id, '정기동출')}회</b> · 번개 <b>${streak(id, '번개')}회</b> ${streakBadge(id)}</div></div>
+    <div class="card"><div class="ct"><h2>🏅 받은 배지</h2><small>모두 ${badgeN(id)}개</small></div>
+      <div>정기동출 <b>${badgeN(id, '정기동출')}개</b> · 번개 <b>${badgeN(id, '번개')}개</b></div>
+      <div class="rows">${db.rewards.filter(r => r.mid === id).sort((a, b) => b.at.localeCompare(a.at)).map(r => `<div class="r"><div class="grow">${typeChip(r.kind)}<b>3연속 상품</b><div class="sub">${fmtD(r.at.slice(0, 10))} 증정</div></div>${staff ? `<button class="sm gray" data-act="unaward" data-id="${r.id}">증정 취소</button>` : ''}</div>`).join('')}</div></div>
+    ${self ? bankCard() : ''}
     <div class="card"><div class="ct"><h2>💰 회비 장부</h2><small>${feeEvs.length}건</small></div>
       ${feeEvs.length ? `<table class="led"><tr><th>날짜</th><th>모임</th><th class="n">회비</th><th class="n">납부</th><th>상태</th></tr>
         ${feeEvs.map(e => { const p = e.pay?.[id]; return `<tr data-go="#/event/${e.id}"><td>${fmtS(e.date)}</td><td>${esc(e.name)}</td><td class="n">${won(e.fee)}</td><td class="n">${p ? won(p.amt) : '-'}</td><td>${payState(e, id)}</td></tr>` }).join('')}</table>
@@ -444,11 +486,9 @@ R.member = id => {
     ${staff && !self ? '<button class="wide red" data-act="del">회원 삭제</button>' : ''}`,
     { back: true, action: staff ? ['수정', '#/memberform/' + id] : self ? ['내 정보', '#/profile'] : null });
   $('#y').onchange = e => { s.y = e.target.value; rerender() };
-  acts.pw = async () => {
-    const pw = prompt(`${m.name} 회원의 새 비밀번호 (숫자 6자리)\n정한 번호를 회원에게 알려 주세요.`); if (pw === null) return;
-    if (!/^[0-9]{6}$/.test(pw)) return alert('숫자 6자리로 입력하세요.');
-    if (await adminCall({ action: 'reset_password', member_id: id, password: pw })) alert(`비밀번호를 ${pw}(으)로 바꿨습니다.\n회원에게 알려 주세요.`);
-  };
+  acts.pw = () => resetPw(m);
+  acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
+  acts.unaward = d => del(sb.from('rewards').delete().eq('id', d.id), '이 증정 기록을 취소할까요?\n배지 개수가 하나 줄고, 연속 참석을 다시 그 전부터 셉니다.', 'stay');
   acts.del = () => del(sb.from('members').delete().eq('id', id), `${m.name} 회원을 삭제할까요?\n참석·회비·조과 기록이 있으면 삭제되지 않습니다.\n그만둔 회원은 "수정"에서 활동을 끄세요(휴면).`);
 };
 
@@ -561,7 +601,7 @@ R.event = id => {
     <div>회비 ${won(e.fee)} · 낸 금액 <b>${won(paidAmt(e, me.id))}</b>${owed(e, me.id) ? ` · <span class="red">미납 ${won(owed(e, me.id))}</span>` : ''}</div></div>` : '';
   screen(e.name, `${e.type} · ${fmtD(e.date)}`, `
     <div class="card"><dl class="kv"><dt>날짜</dt><dd>${fmtD(e.date)}</dd><dt>장소</dt><dd>${esc(e.place || '미정')}</dd><dt>회비</dt><dd>${e.fee ? `<b>${won(e.fee)}</b> (1인)` : '없음'}</dd>${e.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(e.memo)}</dd>` : ''}</dl></div>
-    ${rsvpBox(e, past)}${myPay}
+    ${rsvpBox(e, past)}${myPay}${!staff && e.fee ? bankCard() : ''}
     <div class="card"><div class="ct"><h2>🙋 참석 신청</h2><small>${yes.length}명</small></div><div class="sub" style="font-size:.95rem">${names(yes) || '아직 없습니다'}</div></div>
     ${staff ? `${e.fee ? `<div class="g3">${stat('받을 회비', won(e.fee * n))}${stat('납부', won(paidOf(e)), '', 'green')}${stat(`미납 ${dn}명`, won(due), '', due ? 'red' : '')}</div>` : ''}
       <button class="wide" data-go="#/attend/${id}">✔ 실제 참석 체크 (${n}명)</button>
@@ -578,6 +618,7 @@ R.event = id => {
     : n ? `<div class="card"><div class="ct"><h2>실제 참석자</h2><small>${n}명</small></div><div class="sub" style="font-size:.95rem">${names(Object.keys(e.att).filter(k => e.att[k] === 'Y'))}</div></div>` : ''}`,
     { back: true, action: staff ? ['수정', '#/eventform/' + id] : null });
   acts.rsvp = d => setRsvp(e, d.v);
+  acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
   const done = async (ok, msg) => { if (ok) { toast(msg); await reload(); rerender() } };
   const markAtt = mid => e.att[mid] === 'Y' ? null : sb.from('attendance').upsert({ event_id: id, member_id: mid, attended: 'Y' }, { onConflict: 'event_id,member_id' });
   acts.pay = async d => {
@@ -605,7 +646,7 @@ R.event = id => {
   acts.del = () => del(sb.from('events').delete().eq('id', id), `"${e.name}"을(를) 삭제할까요?\n참석 기록도 함께 지워집니다.\n(회비 납부 기록이 있으면 삭제되지 않습니다)`);
 };
 
-// 실제 참석 체크 / 출조 참석 신청 체크 (회장·총무)
+// 실제 참석 체크 / 출조 참석 신청 체크 (회장·부방장)
 function checkScreen({ title, sub, x, field, buttons }) {
   const s = st(), map = field === 'attended' ? x.att : x.rsvp;
   const one = buttons.length === 1;
@@ -643,7 +684,7 @@ R.apply = id => {
   checkScreen({ title: '참석 신청 체크', sub: `${x.name} · ${fmtD(x.date)}`, x, field: 'rsvp', buttons: [['Y', '신청', 'green']] });
 };
 
-// ───────── 회비 장부 (회장·총무) / 내 회비 (회원)
+// ───────── 회비 장부 (회장·부방장) / 내 회비 (회원)
 const ledRow = l => `<div class="r" data-go="#/ledgerform/${l.id}"><div class="grow">${chip(l.kind, l.kind === '수입' ? 'c-green' : 'c-red')}<b>${esc(l.memo || '')}</b><div class="sub">${fmtD(l.date)}${l.eventId && get('events', l.eventId) ? ' · ' + esc(get('events', l.eventId).name) : ''}</div></div>
   <div class="right"><b class="${l.kind === '수입' ? 'green-t' : 'red'}">${l.kind === '수입' ? '+' : '-'}${won(l.amt)}</b></div></div>`;
 
@@ -655,7 +696,7 @@ R.fees = () => {
   const led = db.ledger.filter(l => per(l.date)).sort(byDateDesc);
   const inc = led.filter(l => l.kind === '수입').reduce((a, l) => a + l.amt, 0), exp = led.filter(l => l.kind === '지출').reduce((a, l) => a + l.amt, 0);
   const debtors = db.members.map(m => ({ m, ...feeSummary(m.id, s.y, s.m) })).filter(r => r.due).sort((a, b) => b.due - a.due || byName(a.m, b.m));
-  screen('회비 장부', '회비 · 입출금', `
+  screen('회비 장부', '회비 · 입출금', `${bankCard()}
     <div class="bar">${yearSel('y', s.y, true)}${monthSel('m', s.m)}</div>
     <div class="g2">
       ${stat('회비 납부', won(paid))}${stat('회비 미납', won(due), '', due ? 'red' : '')}
@@ -673,6 +714,7 @@ R.fees = () => {
     { action: ['＋ 입출금', () => { states.ledgerEvent = ''; go('#/ledgerform/new') }] });
   $('#y').onchange = e => { s.y = e.target.value; rerender() };
   $('#m').onchange = e => { s.m = e.target.value; rerender() };
+  acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다');
 };
 
 R.ledgerform = id => {
@@ -822,12 +864,63 @@ R.more = () => {
     </div></div>
     ${staff ? `<div class="card"><div class="ct"><h2>🛠 관리</h2></div><div class="rows">
       ${item('🔔', '가입 승인', `대기 ${db.pending.length}명`, '#/approvals')}
+      ${item('🎁', '3번 연속 참석 상품', `증정 대상 ${rewardDue().length}건`, '#/rewards')}
+      ${item('💳', '회비 입금 계좌', bankText() || '아직 없음', '#/bank')}
+      ${item('🔑', '회원 비밀번호 바꿔주기', '비밀번호를 잊은 회원', '#/passwords')}
       ${item('💾', '백업 · 엑셀 내보내기', '회원 명단 · 회비 장부 · 입출금', '#/backup')}
       ${item('📲', '기존 기록 서버로 옮기기', '예전 앱(휴대폰 저장)의 기록 가져오기', '#/import')}
       </div></div>` : ''}
     <button class="wide gray" data-act="reload">🔄 새로고침</button>
-    <p class="sub center">바다생활낚시 SLF · 2.0</p>`);
+    <p class="sub center">바다생활낚시 SLF · 2.1</p>`);
   acts.reload = async () => { busy(true); await refresh(); busy(false); toast('최신 내용으로 바꿨습니다') };
+};
+
+// 3번 연속 참석 상품 (회장·부방장)
+R.rewards = () => {
+  if (staffOnly()) return;
+  const due = rewardDue().sort((a, b) => byName(a.m, b.m));
+  const ranks = db.members.filter(m => badgeN(m.id)).sort((a, b) => badgeN(b.id) - badgeN(a.id) || byName(a, b));
+  screen('3번 연속 참석 상품', '정기동출·번개 따로 셉니다', `
+    <div class="card"><div class="ct"><h2>🎁 증정 대상</h2><small>${due.length}건</small></div>
+      <div class="rows">${due.map(x => `<div class="r"><div class="avatar">${esc(x.m.name.slice(0, 1))}</div>
+        <div class="grow"><b>${esc(x.m.name)}</b> ${badgeChip(x.m.id)}<div class="sub">${typeChip(x.k)}${x.n}번 연속 참석 (마지막 ${fmtD(x.top)})</div></div>
+        <button class="sm green" data-act="award" data-m="${x.m.id}" data-k="${x.k}" data-top="${x.top}">증정</button></div>`).join('') || empty('지금 상품 받을 회원이 없습니다')}</div></div>
+    <div class="card"><div class="ct"><h2>🏅 배지 받은 회원</h2><small>${ranks.length}명</small></div>
+      <div class="rows">${ranks.map(m => `<div class="r" data-go="#/member/${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="sub">정기동출 ${badgeN(m.id, '정기동출')}개 · 번개 ${badgeN(m.id, '번개')}개</div></div><div class="right"><b>🏅 ${badgeN(m.id)}개</b></div></div>`).join('') || empty('아직 없습니다')}</div></div>
+    <p class="sub">• 실제 참석 체크 기준입니다. 참석 체크를 안 한 모임은 건너뛰고 셉니다.<br>• [증정]을 누르면 목록에서 빠지고, 그 뒤 모임부터 다시 3번 연속이면 또 나옵니다.<br>• 잘못 눌렀으면 그 회원 화면의 "받은 배지"에서 [증정 취소]를 누르세요.</p>`, { back: true });
+  acts.award = async d => {
+    if (!confirm(`${mname(d.m)} 회원에게 ${d.k} 3번 연속 참석 상품을 증정했나요?`)) return;
+    if (await api(sb.from('rewards').insert({ member_id: d.m, kind: d.k, until_date: d.top }), '증정 완료! 배지 1개 추가')) { await reload(); rerender() }
+  };
+};
+
+// 회비 입금 계좌 입력 (회장·부방장)
+R.bank = () => {
+  if (staffOnly()) return;
+  const b = db.settings.bank_account || {};
+  screen('회비 입금 계좌', '회원 회비 화면에 보입니다', `<form id="fm" class="card">
+    <label>은행 *</label><input name="bank" required value="${esc(b.bank || '')}" placeholder="예: 농협">
+    <label>계좌번호 *</label><input name="number" required inputmode="numeric" value="${esc(b.number || '')}" placeholder="예: 352-1234-5678-90">
+    <label>예금주 *</label><input name="holder" required value="${esc(b.holder || '')}" placeholder="예: 홍길동">
+    <button class="wide" style="margin:18px 0 0">저장</button></form>`, { back: true });
+  $('#fm').onsubmit = async e => {
+    e.preventDefault(); const v = formVals(e.target);
+    if (await api(sb.from('settings').upsert({ key: 'bank_account', value: v, updated_at: new Date().toISOString() }), '저장했습니다')) { await reload(); history.back() }
+  };
+};
+
+// 회원 비밀번호 바꿔주기 (회장·부방장)
+R.passwords = () => {
+  if (staffOnly()) return;
+  const s = st();
+  const list = () => `<div class="rows">${db.members.filter(m => m.user_id && m.id !== me.id && (m.name + m.phone).includes(s.q)).sort(byName).map(m => `<div class="r"><div class="avatar">${esc(m.name.slice(0, 1))}</div>
+    <div class="grow"><b>${esc(m.name)}</b><div class="sub">${esc(fmtPhone(m.phone))}</div></div><button class="sm outline" data-act="pw" data-id="${m.id}">🔑 바꿔주기</button></div>`).join('') || empty('앱에 가입한 회원이 없습니다')}</div>`;
+  screen('회원 비밀번호 바꿔주기', '비밀번호를 잊은 회원', `
+    <div class="bar"><input id="q" type="search" placeholder="🔍 이름·전화번호 검색" value="${esc(s.q)}"></div>
+    <div class="card" id="list">${list()}</div>
+    <p class="sub">새 숫자 6자리를 정해서 회원에게 알려 주세요. 회원은 [더보기 → 내 정보]에서 다시 바꿀 수 있습니다.${!isPres() ? '<br>회장 비밀번호는 회장만 바꿀 수 있습니다.' : ''}</p>`, { back: true });
+  $('#q').oninput = e => { s.q = e.target.value; $('#list').innerHTML = list() };
+  acts.pw = d => resetPw(get('members', d.id));
 };
 
 R.notices = () => {
@@ -881,7 +974,7 @@ R.stats = () => {
   acts.csv = () => shareFile(`SLF참석집계_${s.y}.csv`, attendanceCsv(s.y));
 };
 
-// ───────── 백업 · 엑셀 (회장·총무)
+// ───────── 백업 · 엑셀 (회장·부방장)
 function csv(rows) { const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n') }
 const membersCsv = () => csv([['이름', '연락처', '가입일', '등급', '권한', '활동', '앱 가입', `${THIS_YEAR}년 참석`, '누적 납부액', '미납액', '메모'],
   ...db.members.slice().sort(byName).map(m => { const f = feeSummary(m.id, ''); return [m.name, fmtPhone(m.phone), m.join, m.grade, ROLE[m.role], m.active ? '활동' : '휴면', m.user_id ? 'O' : '', attCount(m.id, THIS_YEAR), f.paid, f.due, m.memo] })]);
@@ -922,7 +1015,7 @@ function pickFile(accept, cb) {
 R.backup = () => {
   if (staffOnly()) return;
   const d = today();
-  screen('백업 · 엑셀', '회장·총무 전용', `
+  screen('백업 · 엑셀', '회장·부방장 전용', `
     <div class="card"><div class="ct"><h2>📊 엑셀(CSV) 내보내기</h2></div><p class="sub" style="font-size:.88rem">엑셀이나 구글 시트에서 열 수 있습니다.</p>
       <div class="g2" style="margin:0"><button class="outline" data-act="mcsv">회원 명단</button><button class="outline" data-act="fcsv">회비 장부</button><button class="outline" data-act="lcsv">입출금</button><button class="outline" data-act="acsv">참석 집계</button></div></div>
     <div class="card"><div class="ct"><h2>💾 전체 백업</h2></div><p class="sub" style="font-size:.88rem">무료 서버는 자동 백업이 없습니다. 한 달에 한 번쯤 백업 파일을 받아 구글 드라이브 등에 보관하세요. (사진은 서버에 남고 파일에는 사진 주소만 들어갑니다)</p>
@@ -1062,7 +1155,8 @@ async function unregisterPush() { if (pushToken) await sb.from('push_tokens').de
 
 // ───────── 시작 · 라우팅
 const TAB = { member: 'members', memberform: 'members', approvals: 'members', me: 'fees', event: 'events', eventform: 'events', attend: 'events', ledgerform: 'fees',
-  trip: 'trips', tripform: 'trips', apply: 'trips', catches: 'trips', catchform: 'trips', rank: 'trips', notices: 'more', noticeform: 'more', stats: 'more', backup: 'more', import: 'more', profile: 'more' };
+  trip: 'trips', tripform: 'trips', apply: 'trips', catches: 'trips', catchform: 'trips', rank: 'trips', notices: 'more', noticeform: 'more', stats: 'more', backup: 'more', import: 'more', profile: 'more',
+  rewards: 'more', bank: 'more', passwords: 'more' };
 const ROOT = ['home', 'members', 'events', 'fees', 'trips', 'catches', 'rank', 'more'];
 function route() {
   const [name, arg] = decodeURIComponent(location.hash).replace(/^#\/?/, '').split('/');
