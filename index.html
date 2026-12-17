@@ -112,7 +112,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '회장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 10, APP_NAME = '2.5';
+const APP_VERSION = 11, APP_NAME = '2.6';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -192,7 +192,10 @@ async function adminCall(body) {
 async function fetchAll(table) {  // Supabase는 한 번에 1000줄까지라 나눠 받음
   const out = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from(table).select('*').range(from, from + 999);
+    // 순서를 고정해야 1000줄씩 나눠 받을 때 빠지거나 겹치지 않음 (표마다 고유한 칸으로 정렬)
+    let q = sb.from(table).select('*');
+    for (const k of { attendance: ['event_id', 'member_id'], settings: ['key'] }[table] || ['id']) q = q.order(k);
+    const { data, error } = await q.range(from, from + 999);
     if (error) throw error;
     out.push(...data);
     if (data.length < 1000) return out;
