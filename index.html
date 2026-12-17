@@ -245,11 +245,11 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 18, APP_NAME = '3.3';
+const APP_VERSION = 19, APP_NAME = '3.4';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
-  try { const v = await (await fetch(CFG.pageUrl + 'version.json?t=' + Date.now())).json(); if (v.version > APP_VERSION) { newVersion = v; rerender() } } catch {}
+  try { const v = await (await fetch(CFG.pageUrl + 'version.json?t=' + Date.now())).json(); if (v.version > APP_VERSION) { newVersion = v; if (!/form$/.test(route()[0])) rerender() } } catch {}
 }
 const versionBanner = () => newVersion ? `<div class="warn">📲 <b>새 버전(${esc(newVersion.name)})이 나왔습니다.</b><br>눌러서 받은 뒤 설치하세요. 기록은 그대로 남습니다.
   <a class="btn" href="${esc(CFG.pageUrl)}slf.apk" target="_blank" rel="noopener" style="display:block;margin-top:8px;text-align:center;text-decoration:none;background:linear-gradient(135deg,#35b5d9,#1b88b5);color:#041322;border-radius:12px;padding:12px;font-weight:700">새 버전 내려받기</a></div>` : '';
@@ -1705,6 +1705,14 @@ async function render() {
   R[name](arg); scrollTo(0, 0);
   $('#title').focus({ preventScroll: true });
 }
+// 앱이 다시 앞으로 왔을 때 최신 내용 받기.
+// 입력 화면(글쓰기·조과 기록 등)은 다시 그리지 않음: 사진 고르기 창에서 돌아올 때 적던 내용과 고른 사진이 지워지지 않게
+function onResume() {
+  if (me?.status !== 'approved') return;
+  countUnread();
+  if (/form$/.test(route()[0])) reload().catch(() => {});
+  else refresh();
+}
 async function boot() {
   if (!sb) { screen('설정 필요', '', '<div class="card">config.js에 Supabase 주소와 키를 넣어 주세요.</div>', { notabs: true }); return }
   const { data: { session } } = await sb.auth.getSession();
@@ -1737,7 +1745,7 @@ if (NATIVE) {
     if ($('#viewer').style.display === 'flex') return $('#viewer').click();
     if (location.hash && location.hash !== '#/') history.back(); else Cap.Plugins.App.exitApp();
   });
-  Cap.Plugins.App.addListener('appStateChange', s => { if (s.isActive && me?.status === 'approved') { refresh(); countUnread() } });
+  Cap.Plugins.App.addListener('appStateChange', s => { if (s.isActive) onResume() });
 }
 boot();
 </script>
