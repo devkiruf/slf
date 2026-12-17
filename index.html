@@ -112,7 +112,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '회장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 9, APP_NAME = '2.4';
+const APP_VERSION = 10, APP_NAME = '2.5';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -1139,6 +1139,27 @@ function migrateLocal(d) {
 }
 const isoDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
 
+// 서버 백업(SLF서버백업_날짜.json) 되살리기: 표마다 같은 ID로 덮어씀(upsert). 백업 뒤 새로 생긴 기록은 그대로 둠
+async function restoreServer(d, log) {
+  const ORDER = [['members', 'id'], ['events', 'id'], ['attendance', 'event_id,member_id'], ['payments', 'id'], ['ledger', 'id'],
+    ['catches', 'id'], ['notices', 'id'], ['rewards', 'id'], ['settings', 'key']];  // 회비 처리 기록(audit_log)은 서버만 쓰므로 제외
+  const up = async (table, rows, onConflict) => {
+    for (let i = 0; i < rows.length; i += 300) {
+      const { error } = await sb.from(table).upsert(rows.slice(i, i + 300), { onConflict });
+      if (error) return error;
+    }
+  };
+  for (const [table, key] of ORDER) {
+    const rows = Array.isArray(d[table]) ? d[table] : [];
+    if (!rows.length) continue;
+    let err = await up(table, rows, key);
+    // 계정 연결(user_id)이 지금 서버와 다르거나 계정이 없어졌으면, 연결은 지금 상태로 두고 나머지만 되살림
+    if (err && table === 'members') err = await up(table, rows.map(({ user_id, ...r }) => r), key);
+    if (err) throw new Error(`${table}: ${errMsg(err)}`);
+    log(`${({ members: '회원', events: '일정', attendance: '참석', payments: '회비 납부', ledger: '입출금', catches: '조과', notices: '공지', rewards: '상품 증정', settings: '설정' })[table]} ${rows.length}건`);
+  }
+}
+
 async function importLocal(raw, log) {
   const d = migrateLocal(raw), mapM = {}, mapE = {};
   const up = async (table, rows, onConflict = 'id') => {
@@ -1201,14 +1222,16 @@ R.import = async () => {
     ${n ? `<div class="card"><div class="ct"><h2>📲 이 휴대폰에 남은 예전 기록</h2></div>
       <div>회원 ${n.members.length}명 · 모임 ${n.events.length}건 · 출조 ${n.trips.length}건 · 조과 ${n.catches.length}건 · 공지 ${n.notices.length}건</div>
       <button class="wide green" style="margin:12px 0 0" data-act="go">이 기록을 서버로 옮기기</button></div>` : ''}
-    <div class="card"><div class="ct"><h2>📂 백업 파일로 옮기기</h2></div><p class="sub" style="font-size:.88rem">예전 앱에서 "백업 파일 보내기"로 받아 둔 파일(SLF백업_날짜.json)을 고르세요.</p>
+    <div class="card"><div class="ct"><h2>📂 백업 파일로 옮기기 · 되살리기</h2></div><p class="sub" style="font-size:.88rem">• 예전 앱의 백업 파일(SLF백업_날짜.json): 서버로 옮깁니다.<br>• 서버 백업 파일(SLF서버백업_날짜.json): 백업 때 상태로 되살립니다. <b>회장만</b> 할 수 있습니다.</p>
       <button class="wide gray" style="margin:0" data-act="file">백업 파일 고르기</button></div>
     <div class="card"><p class="sub" style="font-size:.88rem">• 서버 명단에 같은 전화번호(없으면 같은 이름)의 회원이 있으면 그 회원으로 합칩니다.<br>• 여러 번 눌러도 같은 기록이 두 번 들어가지 않습니다.</p><div id="log" class="sub" style="white-space:pre-wrap"></div></div>`, { back: true });
   const run = async data => {
-    if (!confirm('예전 기록을 서버로 옮길까요?')) return;
+    const server = data.format === 'slf-server-1';
+    if (server && !isPres()) return alert('서버 백업 되살리기는 권한 정보까지 바꾸기 때문에 회장만 할 수 있습니다.');
+    if (!confirm(server ? `서버 백업(${(data.exported || '').slice(0, 10)})으로 되살릴까요?\n\n• 백업에 있던 기록이 다시 들어가고, 바뀐 내용은 백업 때로 돌아갑니다.\n• 백업 뒤에 새로 만든 기록은 지워지지 않고 남습니다.` : '예전 기록을 서버로 옮길까요?')) return;
     const logEl = $('#log'), log = t => { logEl.textContent += '✔ ' + t + '\n' };
     busy(true);
-    try { await importLocal(data, log); await reload(); log('끝났습니다.'); toast('옮기기 완료') }
+    try { await (server ? restoreServer(data, log) : importLocal(data, log)); await reload(); log('끝났습니다.'); toast(server ? '되살리기 완료' : '옮기기 완료') }
     catch (e) { alert('옮기는 중 문제가 생겼습니다. 다시 눌러 주세요.\n' + (e.message || e)) }
     finally { busy(false) }
   };
