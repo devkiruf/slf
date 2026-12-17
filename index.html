@@ -140,9 +140,9 @@ const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips
 let db = blank(), me = null, loadedAt = 0;
 const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
-const ROLE = { president: '회장', treasurer: '부방장', member: '회원' };
+const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 13, APP_NAME = '2.8';
+const APP_VERSION = 14, APP_NAME = '2.9';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -197,7 +197,7 @@ function errMsg(e) {
   if (/JWT|token|session/i.test(m)) return '로그인이 풀렸습니다. 앱을 다시 켜고 로그인해 주세요.';
   if (e?.code === '23503') return '연결된 기록(참석·회비·조과)이 있어 삭제할 수 없습니다.\n회원이면 [수정]에서 "활동 회원"을 꺼서 휴면으로, 모임이면 회비 납부 기록을 먼저 취소해 주세요.';
   if (e?.code === '23505') return '이미 등록된 휴대폰 번호입니다. 회원 명단에서 그 번호를 찾아보세요.';
-  if (e?.code === '42501' || /row-level security|권한/.test(m)) return '이 일은 회장·부방장만 할 수 있습니다. 필요하면 회장·부방장에게 말씀해 주세요.';
+  if (e?.code === '42501' || /row-level security|권한/.test(m)) return '이 일은 모임장·부방장만 할 수 있습니다. 필요하면 모임장·부방장에게 말씀해 주세요.';
   return `저장하지 못했습니다. 입력한 내용을 확인하고 다시 해 보세요.\n(${m})`;
 }
 // 서버 작업 실행: 실패하면 알리고 null
@@ -358,7 +358,7 @@ function shareEvent(x) {
     x.place && `🎣 낚시 장소: ${x.place}`, x.fee ? `💰 회비 ${won(x.fee)}` : '', x.memo, `🙋 참석 신청은 앱에서 → ${CFG.pageUrl || ''}`].filter(Boolean).join('\n'));
 }
 
-// 회원 비밀번호 바꿔주기 (회장·부방장)
+// 회원 비밀번호 바꿔주기 (모임장·부방장)
 async function resetPw(m) {
   const pw = prompt(`${m.name} 회원의 새 비밀번호 (숫자 6자리)\n정한 번호를 회원에게 알려 주세요.`); if (pw === null) return;
   if (!/^[0-9]{6}$/.test(pw)) return alert('비밀번호는 숫자 6자리로 입력하세요. (예: 123456)');
@@ -375,7 +375,7 @@ R.login = () => {
     <label>비밀번호 (숫자 6자리)</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required>
     <button class="wide" style="margin:18px 0 8px">로그인</button></form>
     <button class="wide outline" data-go="#/signup">처음이세요? 가입 신청</button>
-    <p class="sub center">비밀번호를 잊으셨으면 회장·부방장에게 초기화를 부탁하세요.</p></div>
+    <p class="sub center">비밀번호를 잊으셨으면 모임장·부방장에게 초기화를 부탁하세요.</p></div>
     ${!NATIVE && /Android/i.test(navigator.userAgent) ? '<a class="btn" href="slf.apk" download style="display:block;text-align:center;text-decoration:none;background:var(--green);color:#fff;border-radius:12px;padding:14px;font-weight:700">📲 안드로이드 앱 내려받기</a>' : ''}`, { notabs: true });
   $('#fm').onsubmit = async e => {
     e.preventDefault(); const v = formVals(e.target);
@@ -383,12 +383,12 @@ R.login = () => {
     busy(true);
     const { error } = await sb.auth.signInWithPassword({ email: phoneEmail(v.phone), password: v.pw });
     busy(false);
-    if (error) return alert(/Invalid login/i.test(error.message) ? '휴대폰 번호 또는 비밀번호가 맞지 않습니다.\n비밀번호를 잊으셨으면 회장·부방장에게 초기화를 부탁하세요.' : errMsg(error));
+    if (error) return alert(/Invalid login/i.test(error.message) ? '휴대폰 번호 또는 비밀번호가 맞지 않습니다.\n비밀번호를 잊으셨으면 모임장·부방장에게 초기화를 부탁하세요.' : errMsg(error));
     boot();
   };
 };
 R.signup = () => {
-  screen('가입 신청', '회장·부방장이 승인하면 쓸 수 있습니다', `<form id="fm" class="card">
+  screen('가입 신청', '모임장·부방장이 승인하면 쓸 수 있습니다', `<form id="fm" class="card">
     <label>이름 *</label><input name="name" required maxlength="30">
     <label>휴대폰 번호 *</label><input name="phone" inputmode="tel" placeholder="010-0000-0000" required>
     <label>비밀번호 (숫자 6자리) *</label><input class="big" name="pw" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required>
@@ -413,7 +413,7 @@ R.waiting = () => {
   screen('바다생활낚시 SLF', rej ? '가입 거절' : '승인 대기 중', `<div class="card center">
     <img class="logo" src="icon.png" alt="SLF TEAM">
     <h2>${rej ? '가입이 승인되지 않았습니다' : '가입 신청이 접수되었습니다'}</h2>
-    <p>${rej ? '회장·부방장에게 문의해 주세요.' : '회장·부방장이 승인하면 바로 쓸 수 있습니다.<br>승인 후 아래 버튼을 눌러 주세요.'}</p>
+    <p>${rej ? '모임장·부방장에게 문의해 주세요.' : '모임장·부방장이 승인하면 바로 쓸 수 있습니다.<br>승인 후 아래 버튼을 눌러 주세요.'}</p>
     <button class="wide" data-act="again">승인됐는지 확인</button><button class="wide gray" data-act="logout">로그아웃</button></div>`, { notabs: true });
   acts.again = () => boot();
   acts.logout = logout;
@@ -472,7 +472,7 @@ R.home = () => {
       <button class="wide outline" data-act="newCatch">🐟 내 조과 기록하기</button>`;
   }
   const att = attCount(me.id, THIS_YEAR);
-  screen('바다생활낚시 SLF', '', `<div class="band"><div class="hi">${esc(me.name)}님, 안녕하세요</div><div class="hs">${esc(me.grade || ROLE[me.role])} · ${att ? `올해 ${att}번 함께했어요` : '올해도 함께해요'}</div></div>
+  screen('바다생활낚시 SLF', '', `<div class="band"><div class="hi">${esc(me.name)}님, 안녕하세요</div><div class="hs">${esc(me.role !== 'member' ? ROLE[me.role] : me.grade || ROLE[me.role])} · ${att ? `올해 ${att}번 함께했어요` : '올해도 함께해요'}</div></div>
     ${hero}${versionBanner()}${cards}
     ${note ? `<div class="card r" data-go="#/notices" style="display:flex;align-items:center;gap:12px">
       <span class="thumb" style="width:40px;height:40px;font-size:1.2rem;color:var(--navy);background:#e3f4fa">📢</span>
@@ -511,7 +511,7 @@ R.members = () => {
   acts.f = d => { s.f = d.v; rerender() };
 };
 
-// 가입 승인 (회장·부방장)
+// 가입 승인 (모임장·부방장)
 R.approvals = () => {
   if (staffOnly()) return;
   const cand = p => db.members.filter(m => !m.user_id && m.name === p.name);
@@ -529,7 +529,7 @@ R.approvals = () => {
   acts.link = async d => { if (confirm('두 사람이 같은 회원이 맞나요?\n기존 명단 회원에 이 가입 계정을 연결하고 승인합니다.')) after(await api(sb.rpc('link_account', { pending_id: d.p, roster_id: d.c }), '합쳐서 승인했습니다')) };
 };
 
-// 회원 상세 (회장·부방장은 누구나, 일반 회원은 본인 = "내 기록")
+// 회원 상세 (모임장·부방장은 누구나, 일반 회원은 본인 = "내 기록")
 R.me = () => R.member(me.id);
 R.member = id => {
   const staff = isStaff(), self = id === me.id;
@@ -768,7 +768,7 @@ R.event = id => {
   acts.del = () => del(sb.from('events').delete().eq('id', id), `"${e.name}"을(를) 삭제할까요?\n참석 기록도 함께 지워집니다.\n(회비 납부 기록이 있으면 삭제되지 않습니다)`);
 };
 
-// 실제 참석 체크 / 출조 참석 신청 체크 (회장·부방장)
+// 실제 참석 체크 / 출조 참석 신청 체크 (모임장·부방장)
 function checkScreen({ title, sub, x, field, buttons }) {
   const s = st(), map = field === 'attended' ? x.att : x.rsvp;
   const one = buttons.length === 1;
@@ -806,7 +806,7 @@ R.apply = id => {
   checkScreen({ title: '참석 신청 체크', sub: `${x.name} · ${fmtD(x.date)}`, x, field: 'rsvp', buttons: [['Y', '신청', 'green']] });
 };
 
-// ───────── 회비 장부 (회장·부방장) / 내 회비 (회원)
+// ───────── 회비 장부 (모임장·부방장) / 내 회비 (회원)
 const ledRow = l => `<div class="r" data-go="#/ledgerform/${l.id}"><div class="grow">${chip(l.kind, l.kind === '수입' ? 'c-green' : 'c-red')}<b>${esc(l.memo || '')}</b><div class="sub">${fmtD(l.date)}${l.eventId && get('events', l.eventId) ? ' · ' + esc(get('events', l.eventId).name) : ''}</div></div>
   <div class="right"><b class="${l.kind === '수입' ? 'green-t' : 'red'}">${l.kind === '수입' ? '+' : '-'}${won(l.amt)}</b></div></div>`;
 
@@ -1012,7 +1012,7 @@ R.more = () => {
   acts.reload = async () => { busy(true); await refresh(); busy(false); toast('최신 내용으로 바꿨습니다') };
 };
 
-// 3번 연속 참석 상품 (회장·부방장)
+// 3번 연속 참석 상품 (모임장·부방장)
 R.rewards = () => {
   if (staffOnly()) return;
   const due = rewardDue().sort((a, b) => byName(a.m, b.m));
@@ -1031,7 +1031,7 @@ R.rewards = () => {
   };
 };
 
-// 회비 입금 계좌 입력 (회장·부방장)
+// 회비 입금 계좌 입력 (모임장·부방장)
 R.bank = () => {
   if (staffOnly()) return;
   const b = db.settings.bank_account || {};
@@ -1046,7 +1046,7 @@ R.bank = () => {
   };
 };
 
-// 회원 비밀번호 바꿔주기 (회장·부방장)
+// 회원 비밀번호 바꿔주기 (모임장·부방장)
 R.passwords = () => {
   if (staffOnly()) return;
   const s = st();
@@ -1055,12 +1055,12 @@ R.passwords = () => {
   screen('회원 비밀번호 바꿔주기', '비밀번호를 잊은 회원', `
     <div class="bar"><input id="q" type="search" placeholder="🔍 이름·휴대폰 번호 검색" value="${esc(s.q)}"></div>
     <div class="card" id="list">${list()}</div>
-    <p class="sub">새 숫자 6자리를 정해서 회원에게 알려 주세요. 회원은 [더보기 → 내 정보]에서 다시 바꿀 수 있습니다.${!isPres() ? '<br>회장 비밀번호는 회장만 바꿀 수 있습니다.' : ''}</p>`, { back: true });
+    <p class="sub">새 숫자 6자리를 정해서 회원에게 알려 주세요. 회원은 [더보기 → 내 정보]에서 다시 바꿀 수 있습니다.${!isPres() ? '<br>모임장 비밀번호는 모임장만 바꿀 수 있습니다.' : ''}</p>`, { back: true });
   $('#q').oninput = e => { s.q = e.target.value; $('#list').innerHTML = list() };
   acts.pw = d => resetPw(get('members', d.id));
 };
 
-// 회비 처리 기록 (회장·부방장): 서버가 자동으로 남긴 납부·입출금 변경 내역
+// 회비 처리 기록 (모임장·부방장): 서버가 자동으로 남긴 납부·입출금 변경 내역
 R.audit = async () => {
   if (staffOnly()) return;
   screen('회비 처리 기록', '최근 300건', '<p class="empty">불러오는 중…</p>', { back: true });
@@ -1123,7 +1123,7 @@ R.stats = () => {
   acts.csv = () => shareFile(`SLF참석집계_${s.y}.csv`, attendanceCsv(s.y));
 };
 
-// ───────── 백업 · 엑셀 (회장·부방장)
+// ───────── 백업 · 엑셀 (모임장·부방장)
 function csv(rows) { const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n') }
 const membersCsv = () => csv([['이름', '연락처', '가입일', '등급', '권한', '활동', '앱 가입', `${THIS_YEAR}년 참석`, '누적 납부액', '미납액', '메모'],
   ...db.members.slice().sort(byName).map(m => { const f = feeSummary(m.id, ''); return [m.name, fmtPhone(m.phone), m.join, m.grade, ROLE[m.role], m.active ? '활동' : '휴면', m.user_id ? 'O' : '', attCount(m.id, THIS_YEAR), f.paid, f.due, m.memo] })]);
@@ -1164,7 +1164,7 @@ function pickFile(accept, cb) {
 R.backup = () => {
   if (staffOnly()) return;
   const d = today();
-  screen('백업 · 엑셀', '회장·부방장 전용', `
+  screen('백업 · 엑셀', '모임장·부방장 전용', `
     <div class="card"><div class="ct"><h2>📊 엑셀(CSV) 내보내기</h2></div><p class="sub" style="font-size:.88rem">엑셀이나 구글 시트에서 열 수 있습니다.</p>
       <div class="g2" style="margin:0"><button class="outline" data-act="mcsv">회원 명단</button><button class="outline" data-act="fcsv">회비 장부</button><button class="outline" data-act="lcsv">입출금</button><button class="outline" data-act="acsv">참석 집계</button></div></div>
     <div class="card"><div class="ct"><h2>💾 전체 백업</h2></div><p class="sub" style="font-size:.88rem">무료 서버는 자동 백업이 없습니다. 한 달에 한 번쯤 백업 파일을 받아 구글 드라이브 등에 보관하세요. (사진은 서버에 남고 파일에는 사진 주소만 들어갑니다)</p>
@@ -1289,12 +1289,12 @@ R.import = async () => {
     ${n ? `<div class="card"><div class="ct"><h2>📲 이 휴대폰에 남은 예전 기록</h2></div>
       <div>회원 ${n.members.length}명 · 모임 ${n.events.length}건 · 출조 ${n.trips.length}건 · 조과 ${n.catches.length}건 · 공지 ${n.notices.length}건</div>
       <button class="wide green" style="margin:12px 0 0" data-act="go">이 기록을 서버로 옮기기</button></div>` : ''}
-    <div class="card"><div class="ct"><h2>📂 백업 파일로 옮기기 · 되살리기</h2></div><p class="sub" style="font-size:.88rem">• 예전 앱의 백업 파일(SLF백업_날짜.json): 서버로 옮깁니다.<br>• 서버 백업 파일(SLF서버백업_날짜.json): 백업 때 상태로 되살립니다. <b>회장만</b> 할 수 있습니다.</p>
+    <div class="card"><div class="ct"><h2>📂 백업 파일로 옮기기 · 되살리기</h2></div><p class="sub" style="font-size:.88rem">• 예전 앱의 백업 파일(SLF백업_날짜.json): 서버로 옮깁니다.<br>• 서버 백업 파일(SLF서버백업_날짜.json): 백업 때 상태로 되살립니다. <b>모임장만</b> 할 수 있습니다.</p>
       <button class="wide gray" style="margin:0" data-act="file">백업 파일 고르기</button></div>
     <div class="card"><p class="sub" style="font-size:.88rem">• 서버 명단에 같은 휴대폰 번호(없으면 같은 이름)의 회원이 있으면 그 회원으로 합칩니다.<br>• 여러 번 눌러도 같은 기록이 두 번 들어가지 않습니다.</p><div id="log" class="sub" style="white-space:pre-wrap"></div></div>`, { back: true });
   const run = async data => {
     const server = data.format === 'slf-server-1';
-    if (server && !isPres()) return alert('서버 백업 되살리기는 권한 정보까지 바꾸기 때문에 회장만 할 수 있습니다.');
+    if (server && !isPres()) return alert('서버 백업 되살리기는 권한 정보까지 바꾸기 때문에 모임장만 할 수 있습니다.');
     if (!confirm(server ? `서버 백업(${(data.exported || '').slice(0, 10)})으로 되살릴까요?\n\n• 백업에 있던 기록이 다시 들어가고, 바뀐 내용은 백업 때로 돌아갑니다.\n• 백업 뒤에 새로 만든 기록은 지워지지 않고 남습니다.` : '예전 기록을 서버로 옮길까요?')) return;
     const logEl = $('#log'), log = t => { logEl.textContent += '✔ ' + t + '\n' };
     busy(true);
