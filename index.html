@@ -245,7 +245,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 19, APP_NAME = '3.4';
+const APP_VERSION = 20, APP_NAME = '3.5';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -529,7 +529,7 @@ R.waiting = () => {
 async function logout() {
   if (!confirm('로그아웃할까요?')) return;
   await unregisterPush();
-  if (chatSub) { sb.removeChannel(chatSub); chatSub = null } chatMsgs = null; unread = 0; showBadge();
+  if (chatSub) { sb.removeChannel(chatSub); chatSub = null } clearInterval(chatTimer); chatMsgs = null; unread = 0; showBadge();
   await sb.auth.signOut(); me = null; db = blank(); location.hash = '#/'; boot();
 }
 
@@ -1099,7 +1099,14 @@ R.rank = () => {
 };
 
 // ───────── 채팅방 (승인된 회원 전원 한 방, 실시간)
-let chatMsgs = null, chatSub = null, unread = 0, chatAll = false;
+let chatMsgs = null, chatSub = null, unread = 0, chatAll = false, chatTimer = 0;
+// 놓친 메시지 받아 오기: 화면이 꺼지거나 앱이 뒤로 가면 실시간 연결이 끊겨, 그 사이 메시지를 실시간으로는 못 받음
+async function catchUp() {
+  if (!chatMsgs || !me) return;
+  const last = chatMsgs.reduce((m, x) => Math.max(m, +x.id), 0);
+  const { data } = await sb.from('chat_messages').select('*').gt('id', last).order('id').limit(200);
+  (data || []).forEach(onChat);
+}
 const lastRead = () => { try { return localStorage.getItem('slf-chat-read') || '1970-01-01T00:00:00Z' } catch { return '1970-01-01T00:00:00Z' } };
 function markRead(ts) { try { if (ts > lastRead()) localStorage.setItem('slf-chat-read', ts) } catch {} unread = 0; showBadge() }
 function showBadge() { const b = $('#chatBadge'); if (!b) return; b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread }
@@ -1112,7 +1119,7 @@ function subscribeChat() {  // 앱이 켜져 있는 동안 새 메시지를 바�
   chatSub = sb.channel('slf-chat')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, p => onChat(p.new))
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => { if (chatMsgs) { chatMsgs = chatMsgs.filter(m => m.id !== p.old.id); if (location.hash === '#/chat') drawChat() } })
-    .subscribe();
+    .subscribe(s => { if (s === 'SUBSCRIBED') catchUp() });  // 다시 연결되면 끊긴 동안 온 메시지 받기
 }
 function onChat(m) {
   if (chatMsgs && !chatMsgs.some(x => x.id === m.id)) chatMsgs.push(m);
@@ -1166,9 +1173,12 @@ R.chat = async () => {
     const { data, error } = await sb.from('chat_messages').select('*').order('id', { ascending: false }).limit(100);
     if (error) { $('#chatList').innerHTML = `<p class="empty">${esc(errMsg(error))}</p>`; return }
     chatMsgs = data.reverse(); chatAll = data.length < 100;
-  }
+  } else await catchUp();
   if (location.hash !== '#/chat') return;
   drawChat(); if (chatMsgs.length) markRead(chatMsgs[chatMsgs.length - 1].created_at);
+  // 실시간 연결이 안 될 때를 대비해, 채팅방을 보는 동안 5초마다 새 메시지 확인
+  clearInterval(chatTimer);
+  chatTimer = setInterval(() => { if (location.hash !== '#/chat' || !me) clearInterval(chatTimer); else if (!document.hidden) catchUp() }, 5000);
 };
 
 // ───────── 게시판 (제목·내용·사진 최대 5장)
