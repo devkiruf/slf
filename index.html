@@ -73,6 +73,7 @@ button.sm{min-height:44px;padding:6px 14px;font-size:.88rem;border-radius:10px}
 .c-orange{background:rgba(245,161,47,.18);color:#ffd17a;border-color:rgba(245,161,47,.35)}
 .c-green{background:rgba(47,208,138,.18);color:#7bf0bc;border-color:rgba(47,208,138,.35)}
 .c-red{background:rgba(255,107,107,.18);color:#ff9c9c;border-color:rgba(255,107,107,.35)}
+.c-purple{background:rgba(180,140,255,.18);color:#d4bfff;border-color:rgba(180,140,255,.35)}
 .c-gray{background:rgba(255,255,255,.1);color:#b8cadc}
 .chev{color:#7f9bb8;font-size:1.3rem}
 dl.kv{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:8px;margin:4px 0}dl.kv dt{white-space:nowrap}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}html.big dl.kv{grid-template-columns:minmax(0,1fr);row-gap:2px}html.big dl.kv dd{margin-bottom:8px}@media (max-width:359px){dl.kv{grid-template-columns:minmax(0,1fr);row-gap:2px}dl.kv dd{margin-bottom:8px}}
@@ -126,7 +127,7 @@ nav.tabs a.on::before{content:"";position:absolute;top:-1px;left:22%;right:22%;h
 .me .bub{background:linear-gradient(135deg,#35b5d9,#1b88b5);color:#041322!important;border-color:transparent;border-radius:16px 16px 4px 16px}
 .msg time{font-size:.74rem;color:var(--muted);margin:2px 6px}
 .day{align-self:center;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.08);border-radius:999px;padding:3px 12px;margin:8px 0}
-.dock.chatbar{display:flex;gap:8px;align-items:center}.dock.chatbar input{flex:1;min-width:0}.dock.chatbar button{width:auto;margin:0;flex:none}
+.dock.chatbar{display:flex;gap:8px;align-items:center}.cimg{display:block;max-width:min(240px,70vw);max-height:300px;border-radius:14px;object-fit:cover;cursor:zoom-in;outline:1px solid oklch(1 0 0 / .1);outline-offset:-1px}.dock.chatbar input{flex:1;min-width:0}.dock.chatbar button{width:auto;margin:0;flex:none}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.pgrid div{position:relative}.pgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .pgrid button{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:16px;background:rgba(4,13,26,.8);color:#fff}
@@ -245,7 +246,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 20, APP_NAME = '3.5';
+const APP_VERSION = 21, APP_NAME = '3.6';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -280,7 +281,12 @@ const phoneEmail = p => digits(p) + '@slf.app';  // 문자 인증(유료) 대신
 const fmtD = d => { if (!d) return '-'; const [y, m, dd] = d.split('-'); return `${y}.${m}.${dd}(${'일월화수목금토'[new Date(+y, m - 1, +dd).getDay()]})` };
 const fmtS = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '-';
 const chip = (t, c) => `<span class="chip ${c}">${t}</span>`;
-const typeChip = t => t === '정기동출' ? chip('정기', 'c-blue') : t === '번개' ? chip('번개', 'c-orange') : chip('출조', 'c-green');
+// 일정 종류: 번개·정기모임은 낚시 장소 없이 모임만, 정기동출·출조는 낚시 장소 있음
+const typeColor = k => ({ 정기동출: '#35b5d9', 번개: '#f5a12f', 정기모임: '#b48cff' })[k] || '#2fd08a';
+const typeShort = k => k === '정기동출' ? '정기' : k === '정기모임' ? '모임' : k;
+const typeCls = k => ({ 정기동출: 'c-blue', 번개: 'c-orange', 정기모임: 'c-purple' })[k] || 'c-green';
+const typeChip = t => chip(typeShort(t), typeCls(t));
+const noPlace = k => k === '번개' || k === '정기모임';
 const empty = t => `<p class="empty">${t}</p>`;
 const formVals = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
 const memberOpts = sel => db.members.slice().sort(byName).map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)}${m.active === false ? ' (휴면)' : ''}</option>`).join('');
@@ -356,7 +362,7 @@ async function reload() {
   }
   const byEv = {};
   for (const e of evs) {
-    const base = { id: e.id, name: e.title, date: e.date, time: e.time || '', meeting: e.meeting || '', place: e.place, memo: e.memo, rsvp: {} };
+    const base = { id: e.id, name: e.title, date: e.date, time: e.time || '', meeting: e.meeting || '', place: e.place, memo: e.memo, photo_path: e.photo_path, photo: photoUrl(e.photo_path), rsvp: {} };
     if (e.kind === '출조') d.trips.push(byEv[e.id] = { ...base, kind: e.kind, fee: 0, apply: {} });
     else d.events.push(byEv[e.id] = { ...base, type: e.kind, fee: e.fee, att: {}, pay: {} });
   }
@@ -394,7 +400,7 @@ function screen(title, sub, html, opt = {}) {
 }
 async function del(q, msg, done = 'back') {
   if (!confirm(msg || '삭제할까요? 되돌릴 수 없습니다.')) return;
-  if (await api(q, '삭제했습니다')) { await reload(); done === 'back' ? history.back() : rerender() }
+  if (await api(q, '삭제했습니다')) { await reload(); done === 'back' ? history.back() : rerender(); return true }
 }
 const staffOnly = () => { if (isStaff()) return false; go('#/'); return true };
 
@@ -419,19 +425,22 @@ function feeSummary(mid, y, m) {
   return { paid, due, dueList };
 }
 // 가장 최근 일정부터 거꾸로 세어 연속 참석 횟수. 참석 체크를 안 한 일정과 앞으로 할 일정은 빼고 셈
+// 연속 참석 묶음: 정기동출은 따로, 번개·정기모임은 한 줄로 셈 (상품 기록 kind는 '번개'로 저장)
+const inStreak = (e, type) => type === '번개' ? noPlace(e.type) : e.type === type;
+const streakName = k => k === '번개' ? '번개·정기모임' : k;
 function streak(mid, type) {
   const t = today(); let n = 0;
-  for (const e of db.events.filter(e => e.type === type && (e.date || '') <= t && Object.keys(e.att || {}).length).sort(byDateDesc)) { if (e.att[mid] !== 'Y') break; n++ }
+  for (const e of db.events.filter(e => inStreak(e, type) && (e.date || '') <= t && Object.keys(e.att || {}).length).sort(byDateDesc)) { if (e.att[mid] !== 'Y') break; n++ }
   return n;
 }
 const STREAK = 3;
-const streakBadge = mid => ['정기동출', '번개'].map(t => [t, streak(mid, t)]).filter(r => r[1] >= STREAK).map(([t, n]) => chip(`🔥 ${t === '정기동출' ? '정기' : t} ${n}연속`, 'c-red')).join('');
+const streakBadge = mid => ['정기동출', '번개'].map(t => [t, streak(mid, t)]).filter(r => r[1] >= STREAK).map(([t, n]) => chip(`🔥 ${t === '정기동출' ? '정기' : '번개·모임'} ${n}연속`, 'c-red')).join('');
 
-// 상품 증정: 마지막 증정 때 센 일정 다음부터 다시 연속 참석을 셈 (정기동출·번개 따로)
+// 상품 증정: 마지막 증정 때 센 일정 다음부터 다시 연속 참석을 셈 (정기동출 따로, 번개·정기모임 묶음)
 function rewardStreak(mid, type) {
   const last = db.rewards.filter(r => r.mid === mid && r.kind === type).reduce((m, r) => r.until > m ? r.until : m, '');
   const t = today(); let n = 0, top = '';
-  for (const e of db.events.filter(e => e.type === type && (e.date || '') <= t && e.date > last && Object.keys(e.att).length).sort(byDateDesc)) {
+  for (const e of db.events.filter(e => inStreak(e, type) && (e.date || '') <= t && e.date > last && Object.keys(e.att).length).sort(byDateDesc)) {
     if (e.att[mid] !== 'Y') break; if (!top) top = e.date; n++;
   }
   return { n, top };
@@ -459,7 +468,8 @@ const when = x => `${fmtD(x.date)}${x.time ? ' ' + esc(x.time) : ''}`;
 const mapLinks = q => ` <a class="chip c-green" style="text-decoration:none;padding:5px 9px;font-size:.78rem" href="https://map.kakao.com/link/search/${encodeURIComponent(q)}" target="_blank" rel="noopener">🗺 카카오맵</a><a class="chip c-blue" style="text-decoration:none;padding:5px 9px;font-size:.78rem" href="https://map.naver.com/p/search/${encodeURIComponent(q)}" target="_blank" rel="noopener">네이버지도</a>`;
 const placeRows = x => `${x.name.length > 16 ? `<dt>이름</dt><dd><b>${esc(x.name)}</b></dd>` : ''}<dt>날짜</dt><dd>${fmtD(x.date)}</dd><dt>모이는 시간</dt><dd>${x.time ? `<b>${esc(x.time)}</b>` : '미정'}</dd>
   <dt>모이는 곳</dt><dd>${x.meeting ? esc(x.meeting) + '<br>' + mapLinks(x.meeting) : '-'}</dd>
-  <dt>낚시 장소</dt><dd>${x.place ? esc(x.place) + '<br>' + mapLinks(x.place) : '미정'}</dd>`;
+  ${x.place || !noPlace(x.type) ? `<dt>낚시 장소</dt><dd>${x.place ? esc(x.place) + '<br>' + mapLinks(x.place) : '미정'}</dd>` : ''}`;
+const evPhoto = x => x.photo ? `<img class="photo" style="margin:0 0 12px" src="${esc(x.photo)}" data-act="view" data-src="${esc(x.photo)}" alt="${esc(x.name)} 사진">` : '';
 function shareEvent(x) {
   shareText([`[바다생활낚시 SLF] ${x.name}`, `📅 ${fmtD(x.date)}${x.time ? ' ' + x.time + ' 집결' : ''}`, x.meeting && `🚩 모이는 곳: ${x.meeting}`,
     x.place && `🎣 낚시 장소: ${x.place}`, x.fee ? `💰 회비 ${won(x.fee)}` : '', x.memo, `🙋 참석 신청은 앱에서 → ${CFG.pageUrl || ''}`].filter(Boolean).join('\n'));
@@ -539,13 +549,12 @@ R.home = () => {
   const up = [...db.events.map(x => ({ x, k: x.type, link: '#/event/' + x.id })), ...db.trips.map(x => ({ x, k: '출조', link: '#/trip/' + x.id }))]
     .filter(o => (o.x.date || '') >= t).sort((a, b) => byDate(a.x, b.x) || (a.x.time || '').localeCompare(b.x.time || ''));
   const note = db.notices.slice().sort((a, b) => (b.pinned - a.pinned) || byDateDesc(a, b))[0];
-  const typeColor = k => k === '정기동출' ? '#35b5d9' : k === '번개' ? '#f5a12f' : '#2fd08a';
   const dday = d => { const n = Math.round((new Date(d) - new Date(t)) / 864e5); return n === 0 ? '오늘' : n === 1 ? '내일' : `${n}일 남음` };
   const bigDate = d => { const [, m, dd] = d.split('-'); return `${+m}월 ${+dd}일 (${'일월화수목금토'[new Date(d).getDay()]})` };
   // 다음 일정 큰 카드: 날짜·시간·장소를 크게, 참석 신청을 바로
   const next = up[0], nx = next?.x, r = nx?.rsvp?.[me.id];
   const hero = next ? `<section class="card hero" aria-label="다음 일정">
-      <div class="ct"><small style="font-weight:700">다음 일정</small>${chip(`${next.k === '정기동출' ? '정기' : next.k} · ${dday(nx.date)}`, next.k === '정기동출' ? 'c-blue' : next.k === '번개' ? 'c-orange' : 'c-green')}</div>
+      <div class="ct"><small style="font-weight:700">다음 일정</small>${chip(`${typeShort(next.k)} · ${dday(nx.date)}`, typeCls(next.k))}</div>
       <div class="hd">${bigDate(nx.date)}</div>
       <div class="ht">${esc(nx.name)}</div>
       ${nx.time ? `<div class="hrow">⏰ <span><b>${esc(nx.time)}</b> 집결</span></div>` : ''}
@@ -564,18 +573,19 @@ R.home = () => {
       ${due3 ? `<div class="warn" data-go="#/rewards">🎁 <b>3번 연속 참석 상품 대상 ${due3}건</b> — 눌러서 확인하세요</div>` : ''}
       <div class="g2">
       ${stat('활동 회원', db.members.filter(m => m.active).length + '명', `전체 ${db.members.length}명`, '', '#/members')}
-      ${stat('이번 달 일정', mon.length + '회', `정기 ${mon.filter(e => e.type === '정기동출').length} · 번개 ${mon.filter(e => e.type === '번개').length}`, '', '#/events')}
+      ${stat('이번 달 일정', mon.length + '회', ['정기동출', '정기모임', '번개'].map(k => `${typeShort(k)} ${mon.filter(e => e.type === k).length}`).join(' · '), '', '#/events')}
       ${stat('회비 미납', won(due), `${dueSet.size}명 미납`, due ? 'red' : '', '#/fees')}
       ${stat(`${THIS_YEAR}년 조과`, cs.reduce((s, c) => s + (+c.count || 0), 0) + '마리', `기록 ${cs.length}건`, '', '#/catches')}</div>
       <div class="g2">
       <button class="outline" data-act="newEv" data-t="정기동출">＋ 정기동출</button>
+      <button class="outline" data-act="newEv" data-t="정기모임">＋ 정기모임</button>
       <button class="outline" data-act="newEv" data-t="번개">＋ 번개 등록</button>
       <button class="outline" data-go="#/tripform/new">＋ 출조 등록</button>
-      <button class="outline" data-act="newCatch">＋ 조과 기록</button></div>`;
+      <button class="outline" style="grid-column:1/-1" data-act="newCatch">＋ 조과 기록</button></div>`;
   } else {
     const fs = feeSummary(me.id, '');
     cards = `<div class="g2">
-      ${stat(`${THIS_YEAR}년 참석`, attCount(me.id, THIS_YEAR) + '회', streakBadge(me.id) || '정기동출·번개', '', '#/me')}
+      ${stat(`${THIS_YEAR}년 참석`, attCount(me.id, THIS_YEAR) + '회', streakBadge(me.id) || '정기동출·번개·정기모임', '', '#/me')}
       <div class="stat"><div class="l">회비 미납</div><div class="v ${fs.due ? 'red' : ''}">${won(fs.due)}</div>
         ${fs.due && bankText() ? '<button class="sm gray" style="margin-top:4px;min-height:36px;padding:4px 10px" data-act="copyBank">📋 계좌 복사</button>' : `<div class="s">${fs.due ? fs.dueList.length + '건' : '없음'}</div>`}</div></div>
       <button class="wide outline" data-act="newCatch">🐟 내 조과 기록하기</button>`;
@@ -661,9 +671,9 @@ R.member = id => {
       ${stat('정기동출', attCount(id, y, '', '정기동출') + '회')}${stat('번개', attCount(id, y, '', '번개') + '회')}${stat('출조', trips + '회')}
       ${stat('회비 납부', won(fs.paid), '', 'green')}${stat('미납', won(fs.due), '', fs.due ? 'red' : '')}${stat('조과', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
     <div class="card"><div class="ct"><h2>🔥 지금 연속 참석</h2></div>
-      <div>정기동출 <b>${streak(id, '정기동출')}회</b> · 번개 <b>${streak(id, '번개')}회</b> ${streakBadge(id)}</div></div>
+      <div>정기동출 <b>${streak(id, '정기동출')}회</b> · 번개·정기모임 <b>${streak(id, '번개')}회</b> ${streakBadge(id)}</div></div>
     <div class="card"><div class="ct"><h2>🏅 받은 배지</h2><small>모두 ${badgeN(id)}개</small></div>
-      <div>정기동출 <b>${badgeN(id, '정기동출')}개</b> · 번개 <b>${badgeN(id, '번개')}개</b></div>
+      <div>정기동출 <b>${badgeN(id, '정기동출')}개</b> · 번개·정기모임 <b>${badgeN(id, '번개')}개</b></div>
       <div class="rows">${db.rewards.filter(r => r.mid === id).sort((a, b) => b.at.localeCompare(a.at)).map(r => `<div class="r"><div class="grow">${typeChip(r.kind)}<b>3연속 상품</b><div class="sub">${fmtD(r.at.slice(0, 10))} 증정</div></div>${staff ? `<button class="sm gray" data-act="unaward" data-id="${r.id}">증정 취소</button>` : ''}</div>`).join('')}</div></div>
     ${self ? bankCard() : ''}
     <div class="card"><div class="ct"><h2>💰 회비 장부</h2><small>${feeEvs.length}건</small></div>
@@ -731,17 +741,17 @@ R.profile = () => {
   acts.logout = logout;
 };
 
-// ───────── 일정 (정기동출·번개)
+// ───────── 일정 (정기동출·정기모임·번개)
 R.events = () => {
   const s = st(), t = today();
   const evs = db.events.filter(e => !s.f || e.type === s.f);
   const row = e => { const past = (e.date || '') < t; return `<div class="r" data-go="#/event/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${when(e)} · ${esc(e.meeting || e.place || '장소 미정')}${e.fee ? ` · 회비 ${won(e.fee)}` : ''}</div></div>
     <div class="right">${past ? `<b>${attN(e)}명</b>${isStaff() && e.fee && dueN(e) ? `<small class="red">미납 ${dueN(e)}</small>` : '<small>참석</small>'}` : `<b>${rsvpN(e)}명</b><small>신청</small>`}</div></div>` };
   const up = evs.filter(e => (e.date || '') >= t).sort(byDate), past = evs.filter(e => (e.date || '') < t).sort(byDateDesc);
-  screen('일정', `정기동출 ${db.events.filter(e => e.type === '정기동출').length} · 번개 ${db.events.filter(e => e.type === '번개').length}`, `
+  screen('일정', ['정기동출', '정기모임', '번개'].map(k => `${k} ${db.events.filter(e => e.type === k).length}`).join(' · '), `
     ${seg([['', '📋 목록', 'data-act="mode" data-v=""'], ['cal', '📅 달력', 'data-act="mode" data-v="cal"']], s.view || '')}
     ${s.view === 'cal' ? calendar(s) : `
-    ${seg([['', '전체', 'data-act="f" data-v=""'], ['정기동출', '정기동출', 'data-act="f" data-v="정기동출"'], ['번개', '번개', 'data-act="f" data-v="번개"']], s.f)}
+    ${seg([['', '전체', 'data-act="f" data-v=""'], ...['정기동출', '정기모임', '번개'].map(k => [k, k, `data-act="f" data-v="${k}"`])], s.f)}
     <div class="card"><div class="ct"><h2>다가오는 일정</h2><small>${up.length}건</small></div><div class="rows">${up.map(row).join('') || empty('예정된 일정이 없습니다')}</div></div>
     <div class="card"><div class="ct"><h2>지난 일정</h2><small>${past.length}건</small></div><div class="rows">${past.map(row).join('') || empty('없음')}</div></div>`}`,
     isStaff() ? { action: ['＋ 등록', () => { states.newType = s.f || '번개'; go('#/eventform/new') }] } : {});
@@ -758,7 +768,7 @@ function calendar(s) {
   const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(), t = today();
   const all = [...db.events.map(e => ({ x: e, k: e.type, link: '#/event/' + e.id })), ...db.trips.map(x => ({ x, k: '출조', link: '#/trip/' + x.id }))].filter(o => (o.x.date || '').startsWith(ym));
   const on = d => all.filter(o => o.x.date === d).sort((a, b) => (a.x.time || '').localeCompare(b.x.time || ''));
-  const dot = k => `<i style="display:block;height:5px;border-radius:3px;margin-top:2px;background:${k === '정기동출' ? '#35b5d9' : k === '번개' ? '#f5a12f' : '#2fd08a'}"></i>`;
+  const dot = k => `<i style="display:block;height:5px;border-radius:3px;margin-top:2px;background:${typeColor(k)}"></i>`;
   const cells = Array(first).fill('<div></div>').concat(Array.from({ length: days }, (_, i) => {
     const d = `${ym}-${String(i + 1).padStart(2, '0')}`, list = on(d), dow = (first + i) % 7;
     return `<div data-act="day" data-v="${d}" class="${s.day === d ? 'pick' : d === t ? 'today' : ''} ${list.length ? 'has' : ''}">
@@ -768,7 +778,7 @@ function calendar(s) {
   return `<div class="card"><div class="ct"><button class="sm gray" data-act="month" data-v="-1">◀</button><h2>${y}년 ${m}월</h2><button class="sm gray" data-act="month" data-v="1">▶</button></div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:.75rem;color:var(--muted);margin:6px 0">${[...'일월화수목금토'].map(w => `<div>${w}</div>`).join('')}</div>
     <div class="cal">${cells}</div>
-    <div class="sub" style="margin-top:8px">${dot('정기동출').replace('display:block', 'display:inline-block;width:14px')} 정기동출 &nbsp;${dot('번개').replace('display:block', 'display:inline-block;width:14px')} 번개 &nbsp;${dot('출조').replace('display:block', 'display:inline-block;width:14px')} 출조</div></div>
+    <div class="sub" style="margin-top:8px">${['정기동출', '정기모임', '번개', '출조'].map(k => `${dot(k).replace('display:block', 'display:inline-block;width:14px')} ${k}`).join(' &nbsp;')}</div></div>
     <div class="card"><div class="ct"><h2>${s.day ? fmtD(s.day) : `${m}월 일정`}</h2><small>${pick.length}건</small></div>
       <div class="rows">${pick.map(({ x, k, link }) => `<div class="r" data-go="${link}"><div class="grow">${typeChip(k)}<b>${esc(x.name)}</b><div class="sub">${when(x)} · ${esc(x.meeting || x.place || '장소 미정')}</div></div><span class="chev">›</span></div>`).join('') || empty('일정이 없습니다')}</div></div>`;
 }
@@ -777,21 +787,38 @@ R.eventform = id => {
   if (staffOnly()) return;
   const e = get('events', id) || get('trips', id) || { type: states.newType || '번개', date: today(), fee: 0 };
   const kind = e.kind || e.type;
+  let photo = e.photo || '', newPhoto = null;  // newPhoto: 새로 고른 사진(dataURL), '' = 사진 빼기
+  const phHtml = () => photo ? `<img class="photo" src="${esc(photo)}" data-act="view" data-src="${esc(photo)}" alt="일정 사진">` : '';
   screen(e.id ? '일정 수정' : `${kind} 등록`, e.name || '', `<form id="fm" class="card">
-    <label>종류</label><select name="kind">${['번개', '정기동출', '출조'].map(k => `<option ${k === kind ? 'selected' : ''}>${k}</option>`).join('')}</select>
+    <label>종류</label><select name="kind">${['번개', '정기모임', '정기동출', '출조'].map(k => `<option ${k === kind ? 'selected' : ''}>${k}</option>`).join('')}</select>
     <label>이름 *</label><input name="title" required value="${esc(e.name || '')}" placeholder="예: 12월 방파제 번개">
     <div class="bar" style="margin:0"><div><label>날짜 *</label><input name="date" type="date" required value="${esc(e.date || '')}"></div>
       <div><label>모이는 시간</label><input name="time" type="time" value="${esc(e.time || '')}"></div></div>
     <label>모이는 곳</label><input name="meeting" value="${esc(e.meeting || '')}" placeholder="예: 궁평항 공영주차장">
-    <label>낚시 장소</label><input name="place" value="${esc(e.place || '')}" placeholder="예: 궁평항 방파제 / ○○호 선상">
+    <div id="placeBox" ${noPlace(kind) ? 'hidden' : ''}><label>낚시 장소</label><input name="place" value="${esc(e.place || '')}" placeholder="예: 궁평항 방파제 / ○○호 선상"></div>
     <label>1인 회비 (원, 없으면 0)</label><input name="fee" type="number" inputmode="numeric" min="0" step="1000" value="${+e.fee || 0}">
     <label>메모</label><textarea name="memo" style="min-height:90px">${esc(e.memo || '')}</textarea>
+    <label>사진 (1장)</label><div id="ph">${phHtml()}</div>
+    <div class="g2" style="margin:8px 0 0"><button type="button" class="gray" data-act="pick">📷 사진 넣기</button><button type="button" class="gray" data-act="nophoto">사진 빼기</button></div>
     ${e.id ? '' : '<label class="chk"><input type="checkbox" name="push" checked> 회원 휴대폰에 새 일정 알림 보내기</label>'}
     <button class="wide" style="margin:18px 0 0">저장</button></form>`, { back: true });
+  $('#fm [name=kind]').onchange = ev => { $('#placeBox').hidden = noPlace(ev.target.value) };
+  acts.pick = () => pickFile('image/*', async f => { try { newPhoto = photo = await shrinkPhoto(f); $('#ph').innerHTML = phHtml() } catch { alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') } });
+  acts.nophoto = () => { newPhoto = ''; photo = ''; $('#ph').innerHTML = '' };
   $('#fm').onsubmit = async ev => {
     ev.preventDefault(); const v = formVals(ev.target), push = !!v.push; delete v.push;
     v.fee = Math.max(0, parseInt(v.fee) || 0);
-    if (e.id) { if (await api(sb.from('events').update(v).eq('id', e.id), '저장했습니다')) { await reload(); history.back() } return }
+    if (noPlace(v.kind)) v.place = '';
+    let oldPath = null;
+    if (newPhoto) {
+      const path = `${me.id}/ev-${crypto.randomUUID()}.jpg`;
+      if (!await api(sb.storage.from('photos').upload(path, await toBlob(newPhoto), { contentType: 'image/jpeg' }))) return;
+      v.photo_path = path; oldPath = e.photo_path;
+    } else if (newPhoto === '') { v.photo_path = null; oldPath = e.photo_path }
+    if (e.id) {
+      if (await api(sb.from('events').update(v).eq('id', e.id), '저장했습니다')) { if (oldPath) sb.storage.from('photos').remove([oldPath]); await reload(); history.back() }
+      return;
+    }
     const r = await api(sb.from('events').insert(v).select('id').single());
     if (!r) return;
     const link = (v.kind === '출조' ? '#/trip/' : '#/event/') + r.id;
@@ -829,7 +856,7 @@ R.event = id => {
   const myPay = !staff && e.fee && (e.att[me.id] === 'Y' || e.pay[me.id]) ? `<div class="card"><div class="ct"><h2>💰 내 회비</h2>${payState(e, me.id)}</div>
     <div>회비 ${won(e.fee)} · 낸 금액 <b>${won(paidAmt(e, me.id))}</b>${owed(e, me.id) ? ` · <span class="red">미납 ${won(owed(e, me.id))}</span>` : ''}</div></div>` : '';
   screen(e.name, `${e.type} · ${fmtD(e.date)}`, `
-    <div class="card"><dl class="kv">${placeRows(e)}<dt>회비</dt><dd>${e.fee ? `<b>${won(e.fee)}</b> (1인)` : '없음'}</dd>${e.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(e.memo)}</dd>` : ''}</dl></div>
+    <div class="card">${evPhoto(e)}<dl class="kv">${placeRows(e)}<dt>회비</dt><dd>${e.fee ? `<b>${won(e.fee)}</b> (1인)` : '없음'}</dd>${e.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(e.memo)}</dd>` : ''}</dl></div>
     ${rsvpBox(e, past)}${myPay}${!staff && e.fee ? bankCard() : ''}
     <button class="wide outline" data-act="share">💬 카톡으로 알리기</button>
     <div class="card"><div class="ct"><h2>🙋 참석 신청</h2><small>${yes.length}명</small></div><div class="sub" style="font-size:.95rem">${names(yes) || '아직 없습니다'}</div></div>
@@ -874,7 +901,7 @@ R.event = id => {
     done(await api(sb.from('payments').insert(list.map(mid => ({ event_id: id, member_id: mid, amount: owed(e, mid), paid_on: today() })))), `${list.length}명 납부 처리했습니다`);
   };
   acts.led = () => { states.ledgerEvent = id; go('#/ledgerform/new') };
-  acts.del = () => del(sb.from('events').delete().eq('id', id), `"${e.name}"을(를) 삭제할까요?\n참석 기록도 함께 지워집니다.\n(회비 납부 기록이 있으면 삭제되지 않습니다)`);
+  acts.del = async () => { if (await del(sb.from('events').delete().eq('id', id), `"${e.name}" 일정을 삭제할까요?\n참석 기록도 함께 지워집니다.\n(회비 납부 기록이 있으면 삭제되지 않습니다)`) && e.photo_path) sb.storage.from('photos').remove([e.photo_path]) };
 };
 
 // 실제 참석 체크 / 출조 참석 신청 체크 (모임장·부방장)
@@ -988,7 +1015,7 @@ R.trip = id => {
   const staff = isStaff(), past = (x.date || '') < today();
   const cs = db.catches.filter(c => c.tripId === id).sort(byDateDesc), n = Object.keys(x.apply).length;
   screen(x.name, `출조 · ${fmtD(x.date)}`, `
-    <div class="card"><dl class="kv">${placeRows(x)}${x.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(x.memo)}</dd>` : ''}</dl></div>
+    <div class="card">${evPhoto(x)}<dl class="kv">${placeRows(x)}${x.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(x.memo)}</dd>` : ''}</dl></div>
     ${rsvpBox(x, past)}
     <button class="wide outline" data-act="share">💬 카톡으로 알리기</button>
     <div class="g3">${stat('신청', n + '명')}${stat('조과 기록', cs.length + '건')}${stat('총 마릿수', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
@@ -999,7 +1026,7 @@ R.trip = id => {
   acts.rsvp = d => setRsvp(x, d.v);
   acts.share = () => shareEvent(x);
   acts.addc = () => { states.newTrip = id; go('#/catchform/new') };
-  acts.del = () => del(sb.from('events').delete().eq('id', id), `"${x.name}" 출조를 삭제할까요?\n(조과 기록은 남습니다)`);
+  acts.del = async () => { if (await del(sb.from('events').delete().eq('id', id), `"${x.name}" 출조를 삭제할까요?\n(조과 기록은 남습니다)`) && x.photo_path) sb.storage.from('photos').remove([x.photo_path]) };
 };
 
 // 조과 사진 모음: 사진이 없으면 바다색 칸에 물고기 그림
@@ -1134,14 +1161,17 @@ function drawChat(newOne) {
   let day = '';
   el.innerHTML = (chatAll ? '' : '<button class="sm gray" style="align-self:center" data-act="older">이전 메시지 더 보기</button>') + (chatMsgs.map(m => {
     const mine = m.member_id === me.id, d = localDay(m.created_at), sep = d !== day ? `<div class="day">${fmtD(d)}</div>` : ''; day = d;
+    const canDel = mine || isStaff();
+    if (m.photo_path) { const u = esc(photoUrl(m.photo_path)); return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
+      <img class="cimg" src="${u}" loading="lazy" data-act="view" data-src="${u}" alt="${esc(mname(m.member_id))}님이 보낸 사진">${canDel ? `<button class="sm gray" style="min-height:0;padding:2px 10px;margin-top:4px" data-act="delmsg" data-id="${m.id}" aria-label="이 사진 지우기">지우기</button>` : ''}<time>${hm(m.created_at)}</time></div>` }
     return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
-      ${mine || isStaff() ? `<button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="delmsg" data-id="${m.id}" aria-label="${esc(m.body)} (눌러서 지우기)">${esc(m.body)}</button>` : `<div class="bub" style="cursor:auto">${esc(m.body)}</div>`}<time>${hm(m.created_at)}</time></div>`;
+      ${canDel ? `<button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="delmsg" data-id="${m.id}" aria-label="${esc(m.body)} (눌러서 지우기)">${esc(m.body)}</button>` : `<div class="bub" style="cursor:auto">${esc(m.body)}</div>`}<time>${hm(m.created_at)}</time></div>`;
   }).join('') || empty('첫 메시지를 남겨 보세요'));
   if (!newOne || nearBottom) requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
 }
 R.chat = async () => {
   screen('채팅방', '가입한 회원 전원', `<div id="chatList" class="chat"><p class="empty">불러오는 중…</p></div>
-    <form class="dock chatbar" id="chatForm"><input id="chatIn" maxlength="2000" placeholder="메시지를 입력하세요" aria-label="메시지" enterkeyhint="send" autocomplete="off"><button class="green">보내기</button></form>`, { dock: true });
+    <form class="dock chatbar" id="chatForm"><button type="button" class="gray" data-act="cphoto" aria-label="사진 보내기">📷</button><input id="chatIn" maxlength="2000" placeholder="메시지를 입력하세요" aria-label="메시지" enterkeyhint="send" autocomplete="off"><button class="green">보내기</button></form>`, { dock: true });
   acts.older = async () => {
     const { data, error } = await sb.from('chat_messages').select('*').lt('id', chatMsgs[0]?.id || 0).order('id', { ascending: false }).limit(100);
     if (error) return alert(errMsg(error));
@@ -1150,8 +1180,19 @@ R.chat = async () => {
   };
   acts.delmsg = async d => {
     if (!confirm('이 메시지를 지울까요?')) return;
-    if (await api(sb.from('chat_messages').delete().eq('id', d.id), '지웠습니다')) { chatMsgs = chatMsgs.filter(m => m.id != d.id); drawChat() }
+    const m = chatMsgs.find(x => x.id == d.id);
+    if (await api(sb.from('chat_messages').delete().eq('id', d.id), '지웠습니다')) { if (m?.photo_path) sb.storage.from('photos').remove([m.photo_path]); chatMsgs = chatMsgs.filter(x => x.id != d.id); drawChat() }
   };
+  // 사진은 고르면 바로 보냄 (입력 중인 글은 그대로 둠)
+  acts.cphoto = () => pickFile('image/*', async f => {
+    let img; try { img = await shrinkPhoto(f) } catch { return alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') }
+    const path = `${me.id}/chat-${crypto.randomUUID()}.jpg`;
+    if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), { contentType: 'image/jpeg' }))) return;
+    const data = await api(sb.from('chat_messages').insert({ member_id: me.id, body: '', photo_path: path }).select().single());
+    if (!data) { sb.storage.from('photos').remove([path]); return }
+    onChat(data);
+    sb.functions.invoke('slf-admin', { body: { action: 'chat', id: data.id } });
+  });
   $('#chatForm').onsubmit = async e => {
     e.preventDefault(); const inp = $('#chatIn'), body = inp.value.trim(); if (!body) return;
     inp.value = '';
@@ -1295,16 +1336,16 @@ R.rewards = () => {
   if (staffOnly()) return;
   const due = rewardDue().sort((a, b) => byName(a.m, b.m));
   const ranks = db.members.filter(m => badgeN(m.id)).sort((a, b) => badgeN(b.id) - badgeN(a.id) || byName(a, b));
-  screen('3번 연속 참석 상품', '정기동출·번개 따로 셉니다', `
+  screen('3번 연속 참석 상품', '정기동출은 따로, 번개·정기모임은 합쳐서 셉니다', `
     <div class="card"><div class="ct"><h2>🎁 증정 대상</h2><small>${due.length}건</small></div>
       <div class="rows">${due.map(x => `<div class="r"><div class="avatar">${esc(x.m.name.slice(0, 1))}</div>
-        <div class="grow"><b>${esc(x.m.name)}</b> ${badgeChip(x.m.id)}<div class="sub">${typeChip(x.k)}${x.n}번 연속 참석 (마지막 ${fmtD(x.top)})</div></div>
+        <div class="grow"><b>${esc(x.m.name)}</b> ${badgeChip(x.m.id)}<div class="sub">${x.k === '번개' ? chip('번개·모임', 'c-orange') : typeChip(x.k)}${x.n}번 연속 참석 (마지막 ${fmtD(x.top)})</div></div>
         <button class="sm green" data-act="award" data-m="${x.m.id}" data-k="${x.k}" data-top="${x.top}">증정</button></div>`).join('') || empty('지금 상품 받을 회원이 없습니다')}</div></div>
     <div class="card"><div class="ct"><h2>🏅 배지 받은 회원</h2><small>${ranks.length}명</small></div>
-      <div class="rows">${ranks.map(m => `<div class="r" data-go="#/member/${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="sub">정기동출 ${badgeN(m.id, '정기동출')}개 · 번개 ${badgeN(m.id, '번개')}개</div></div><div class="right"><b>🏅 ${badgeN(m.id)}개</b></div></div>`).join('') || empty('아직 없습니다')}</div></div>
+      <div class="rows">${ranks.map(m => `<div class="r" data-go="#/member/${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="sub">정기동출 ${badgeN(m.id, '정기동출')}개 · 번개·정기모임 ${badgeN(m.id, '번개')}개</div></div><div class="right"><b>🏅 ${badgeN(m.id)}개</b></div></div>`).join('') || empty('아직 없습니다')}</div></div>
     <p class="sub">• 실제 참석 체크 기준입니다. 참석 체크를 안 한 일정은 건너뛰고 셉니다.<br>• [증정]을 누르면 목록에서 빠지고, 그 뒤 일정부터 다시 3번 연속이면 또 나옵니다.<br>• 잘못 눌렀으면 그 회원 화면의 "받은 배지"에서 [증정 취소]를 누르세요.</p>`, { back: true });
   acts.award = async d => {
-    if (!confirm(`${mname(d.m)} 회원에게 ${d.k} 3번 연속 참석 상품을 증정했나요?`)) return;
+    if (!confirm(`${mname(d.m)} 회원에게 ${streakName(d.k)} 3번 연속 참석 상품을 증정했나요?`)) return;
     if (await api(sb.from('rewards').insert({ member_id: d.m, kind: d.k, until_date: d.top }), '증정 완료! 배지 1개 추가')) { await reload(); rerender() }
   };
 };
@@ -1391,7 +1432,7 @@ R.stats = () => {
     <div class="card"><div class="ct"><h2>🔥 ${STREAK}번 이상 연속 참석 중</h2><small>${hot.length}명</small></div>
       <div class="rows">${hot.map(m => `<div class="r" ${link(m)}><div class="avatar">${esc(m.name.slice(0, 1))}</div><div class="grow"><b>${esc(m.name)}</b><div>${streakBadge(m.id)}</div></div></div>`).join('') || empty(`지금 ${STREAK}번 연속 참석 중인 회원이 없습니다`)}</div></div>
     <div class="bar">${yearSel('y', s.y, false)}${monthSel('m', s.m)}</div>
-    ${seg([['', '전체', 'data-act="t" data-v=""'], ['정기동출', '정기동출', 'data-act="t" data-v="정기동출"'], ['번개', '번개', 'data-act="t" data-v="번개"']], s.t)}
+    ${seg([['', '전체', 'data-act="t" data-v=""'], ...['정기동출', '정기모임', '번개'].map(k => [k, k, `data-act="t" data-v="${k}"`])], s.t)}
     <div class="card"><div class="ct"><h2>📊 참석 횟수</h2><small>${rows.length}명</small></div>
       <div class="rows">${rows.map(([m, c], i) => `<div class="r" ${link(m)}><span class="medal">${i + 1}</span><div class="grow"><b>${esc(m.name)}</b></div><div class="right"><b>${c}회</b></div></div>`).join('') || empty('참석 기록이 없습니다')}</div></div>
     ${isStaff() ? '<button class="wide outline" data-act="csv">📊 참석 집계 엑셀(CSV) 내보내기</button>' : ''}`, { back: true });
@@ -1419,8 +1460,8 @@ function feesCsv() {
   return csv(rows);
 }
 const ledgerCsv = () => csv([['날짜', '구분', '내용', '금액', '관련 일정'], ...db.ledger.slice().sort(byDate).map(l => [l.date, l.kind, l.memo, l.kind === '지출' ? -l.amt : l.amt, get('events', l.eventId)?.name || ''])]);
-const attendanceCsv = y => csv([['이름', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`), `${y}년 합계`, '정기동출', '번개'],
-  ...db.members.slice().sort(byName).map(m => [m.name, ...Array.from({ length: 12 }, (_, i) => attCount(m.id, y, String(i + 1).padStart(2, '0'))), attCount(m.id, y), attCount(m.id, y, '', '정기동출'), attCount(m.id, y, '', '번개')])]);
+const attendanceCsv = y => csv([['이름', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`), `${y}년 합계`, '정기동출', '정기모임', '번개'],
+  ...db.members.slice().sort(byName).map(m => [m.name, ...Array.from({ length: 12 }, (_, i) => attCount(m.id, y, String(i + 1).padStart(2, '0'))), attCount(m.id, y), attCount(m.id, y, '', '정기동출'), attCount(m.id, y, '', '정기모임'), attCount(m.id, y, '', '번개')])]);
 
 async function shareFile(name, text) {
   try {
