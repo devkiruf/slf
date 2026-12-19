@@ -360,6 +360,7 @@ async function fetchAll(table) {  // Supabase는 한 번에 1000줄까지라 나
 }
 // 사진(data URL)을 올릴 파일로 바꿈. fetch를 거치지 않아 기기·인터넷 상태와 무관
 const toBlob = async x => { if (!x.startsWith('data:')) return (await fetch(x)).blob(); const [hd, b] = x.split(','), bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: hd.slice(5).split(';')[0] }) };
+const PHOTO_OPT = { contentType: 'image/jpeg', cacheControl: '31536000' };  // 1년 캐시: 사진 다시 받는 데이터·서버 비용 절약
 const photoUrl = path => path ? sb.storage.from('photos').getPublicUrl(path).data.publicUrl : '';
 
 // 서버 데이터를 화면용 모양으로 (예전 휴대폰 저장 방식과 같은 모양이라 집계 코드를 그대로 씀)
@@ -549,11 +550,22 @@ R.waiting = () => {
   const rej = me?.status === 'rejected';
   screen('바다생활낚시 SLF', rej ? '가입 거절' : '승인 대기 중', `<img class="logo" src="icon.png" alt="SLF TEAM"><div class="card center">
     <h2>${rej ? '가입이 승인되지 않았습니다' : '가입 신청이 접수되었습니다'}</h2>
-    <p>${rej ? '모임장·부방장에게 문의해 주세요.' : '모임장·부방장이 승인하면 바로 쓸 수 있습니다.<br>승인 후 아래 버튼을 눌러 주세요.'}</p>
-    <button class="wide gold" data-act="again">승인됐는지 확인</button><button class="wide gray" data-act="logout">로그아웃</button></div>${PERKS}`, { notabs: true, auth: true });
+    <p>${rej ? '모임장·부방장에게 문의해 주세요.' : '모임장·부방장이 승인하면 바로 쓸 수 있습니다.<br><b>승인되면 이 화면이 저절로 바뀝니다.</b>'}</p>
+    <button class="wide gold" data-act="again">지금 확인하기</button><button class="wide gray" data-act="logout">로그아웃</button></div>${PERKS}`, { notabs: true, auth: true });
   acts.again = () => boot();
   acts.logout = logout;
+  clearInterval(waitTimer);
+  if (!rej) waitTimer = setInterval(() => route()[0] === 'waiting' ? checkApproved() : clearInterval(waitTimer), 30000);
 };
+let waitTimer = 0;
+// 승인됐는지 조용히 확인: 바뀌었으면 처음부터 다시 켬
+async function checkApproved() {
+  try {
+    const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+    const { data } = await sb.from('members').select('status').eq('user_id', session.user.id).maybeSingle();
+    if (data && data.status !== me?.status) boot();
+  } catch {}
+}
 async function logout() {
   if (!confirm('로그아웃할까요?')) return;
   await unregisterPush();
@@ -765,14 +777,15 @@ R.profile = () => {
 // ───────── 일정 (정기동출·정기모임·번개)
 R.events = () => {
   const s = st(), t = today();
-  const evs = db.events.filter(e => !s.f || e.type === s.f);
-  const row = e => { const past = (e.date || '') < t; return `<div class="r" data-go="#/event/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${when(e)} · ${esc(e.meeting || e.place || '장소 미정')}${e.fee ? ` · 회비 ${won(e.fee)}` : ''}</div></div>
-    <div class="right">${past ? `<b>${attN(e)}명</b>${isStaff() && e.fee && dueN(e) ? `<small class="red">미납 ${dueN(e)}</small>` : '<small>참석</small>'}` : `<b>${rsvpN(e)}명</b><small>신청</small>`}</div></div>` };
+  const evs = [...db.events, ...db.trips.map(x => ({ ...x, type: '출조', trip: true }))].filter(e => !s.f || e.type === s.f);
+  const mine = e => e.rsvp?.[me.id] === 'Y' ? ' ' + chip('✔ 신청함', 'c-green') : '';
+  const row = e => { const past = (e.date || '') < t; return `<div class="r" data-go="#/${e.trip ? 'trip' : 'event'}/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b>${past ? '' : mine(e)}<div class="sub">${when(e)} · ${esc(e.meeting || e.place || '장소 미정')}${e.fee ? ` · 회비 ${won(e.fee)}` : ''}</div></div>
+    <div class="right">${past && !e.trip ? `<b>${attN(e)}명</b>${isStaff() && e.fee && dueN(e) ? `<small class="red">미납 ${dueN(e)}</small>` : '<small>참석</small>'}` : `<b>${rsvpN(e)}명</b><small>신청</small>`}</div></div>` };
   const up = evs.filter(e => (e.date || '') >= t).sort(byDate), past = evs.filter(e => (e.date || '') < t).sort(byDateDesc);
-  screen('일정', ['정기동출', '정기모임', '번개'].map(k => `${k} ${db.events.filter(e => e.type === k).length}`).join(' · '), `
+  screen('일정', [...['정기동출', '정기모임', '번개'].map(k => `${k} ${db.events.filter(e => e.type === k).length}`), `출조 ${db.trips.length}`].join(' · '), `
     ${seg([['', '📋 목록', 'data-act="mode" data-v=""'], ['cal', '📅 달력', 'data-act="mode" data-v="cal"']], s.view || '')}
     ${s.view === 'cal' ? calendar(s) : `
-    ${seg([['', '전체', 'data-act="f" data-v=""'], ...['정기동출', '정기모임', '번개'].map(k => [k, k, `data-act="f" data-v="${k}"`])], s.f)}
+    ${seg([['', '전체', 'data-act="f" data-v=""'], ...['정기동출', '정기모임', '번개', '출조'].map(k => [k, k, `data-act="f" data-v="${k}"`])], s.f)}
     <div class="card"><div class="ct"><h2>다가오는 일정</h2><small>${up.length}건</small></div><div class="rows">${up.map(row).join('') || empty('예정된 일정이 없습니다')}</div></div>
     <div class="card"><div class="ct"><h2>지난 일정</h2><small>${past.length}건</small></div><div class="rows">${past.map(row).join('') || empty('없음')}</div></div>`}`,
     isStaff() ? { action: ['＋ 등록', () => { states.newType = s.f || '번개'; go('#/eventform/new') }] } : {});
@@ -836,15 +849,24 @@ R.eventform = id => {
     let oldPath = null;
     if (newPhoto) {
       const path = `${me.id}/ev-${crypto.randomUUID()}.jpg`;
-      if (!await api(sb.storage.from('photos').upload(path, await toBlob(newPhoto), { contentType: 'image/jpeg' }))) return;
+      if (!await api(sb.storage.from('photos').upload(path, await toBlob(newPhoto), PHOTO_OPT))) return;
       v.photo_path = path; oldPath = e.photo_path;
     } else if (newPhoto === '') { v.photo_path = null; oldPath = e.photo_path }
+    const dropNew = () => { if (newPhoto) sb.storage.from('photos').remove([v.photo_path]) };  // 저장 실패하면 올린 사진도 지움
     if (e.id) {
-      if (await api(sb.from('events').update(v).eq('id', e.id), '저장했습니다')) { if (oldPath) sb.storage.from('photos').remove([oldPath]); await reload(); history.back() }
+      if (!await api(sb.from('events').update(v).eq('id', e.id), '저장했습니다')) return dropNew();
+      if (oldPath) sb.storage.from('photos').remove([oldPath]);
+      // B7: 날짜·시간·장소가 바뀌었으면 회원에게 알릴지 물어봄 (메모·사진만 바뀌면 안 물음)
+      const changed = v.date !== e.date || v.time !== (e.time || '') || v.meeting !== (e.meeting || '') || v.place !== (e.place || '');
+      if (changed && confirm('날짜·시간·장소가 바뀌었습니다.\n회원들에게 변경 알림을 보낼까요?')) {
+        const a = await adminCall({ action: 'push_notice', title: `📅 일정 변경: ${v.title}`, body: [fmtD(v.date) + (v.time ? ' ' + v.time : ''), v.meeting || v.place].filter(Boolean).join(' · '), route: (v.kind === '출조' ? '#/trip/' : '#/event/') + e.id });
+        if (a?.sent) toast(`${a.sent}명에게 변경 알림을 보냈습니다`);
+      }
+      await reload(); history.back();
       return;
     }
     const r = await api(sb.from('events').insert(v).select('id').single());
-    if (!r) return;
+    if (!r) return dropNew();
     const link = (v.kind === '출조' ? '#/trip/' : '#/event/') + r.id;
     if (push) {
       const a = await adminCall({ action: 'push_notice', title: `📅 새 ${v.kind}: ${v.title}`, body: [fmtD(v.date) + (v.time ? ' ' + v.time : ''), v.meeting || v.place].filter(Boolean).join(' · '), route: link });
@@ -876,13 +898,14 @@ R.event = id => {
   const staff = isStaff(), past = (e.date || '') < today();
   const ids = [...new Set([...Object.keys(e.att).filter(k => e.att[k] === 'Y'), ...Object.keys(e.pay)])].sort((a, b) => mname(a).localeCompare(mname(b), 'ko'));
   const n = attN(e), due = dueOf(e), dn = dueN(e), yes = Object.keys(e.rsvp).filter(k => e.rsvp[k] === 'Y');
-  const led = db.ledger.filter(l => l.eventId === id).sort(byDateDesc);
+  const led = db.ledger.filter(l => l.eventId === id).sort(byDateDesc), cs = db.catches.filter(c => c.tripId === id).sort(byDateDesc);
   const myPay = !staff && e.fee && (e.att[me.id] === 'Y' || e.pay[me.id]) ? `<div class="card"><div class="ct"><h2>💰 내 회비</h2>${payState(e, me.id)}</div>
     <div>회비 ${won(e.fee)} · 낸 금액 <b>${won(paidAmt(e, me.id))}</b>${owed(e, me.id) ? ` · <span class="red">미납 ${won(owed(e, me.id))}</span>` : ''}</div></div>` : '';
   screen(e.name, `${e.type} · ${fmtD(e.date)}`, `
     <div class="card">${evPhoto(e)}<dl class="kv">${placeRows(e)}<dt>회비</dt><dd>${e.fee ? `<b>${won(e.fee)}</b> (1인)` : '없음'}</dd>${e.memo ? `<dt>메모</dt><dd style="white-space:pre-wrap">${esc(e.memo)}</dd>` : ''}</dl></div>
     ${rsvpBox(e, past)}${myPay}${!staff && e.fee ? bankCard() : ''}
     <button class="wide outline" data-act="share">💬 카톡으로 알리기</button>
+    ${e.type === '정기동출' ? `<div class="card"><div class="ct"><h2>🐟 이날 조과</h2><button class="sm green" data-act="addc">＋ 조과 기록</button></div><div class="rows">${cs.map(catchRow).join('') || empty('조과 기록이 없습니다')}</div></div>` : ''}
     <div class="card"><div class="ct"><h2>🙋 참석 신청</h2><small>${yes.length}명</small></div><div class="sub" style="font-size:.95rem">${names(yes) || '아직 없습니다'}</div></div>
     ${staff ? `${e.fee ? `<div class="g3">${stat('받을 회비', won(e.fee * n))}${stat('납부', won(paidOf(e)), '', 'green')}${stat(`미납 ${dn}명`, won(due), '', due ? 'red' : '')}</div>` : ''}
       <button class="wide" data-go="#/attend/${id}">✔ 실제 참석 체크 (${n}명)</button>
@@ -900,6 +923,7 @@ R.event = id => {
     { back: true, action: staff ? ['수정', '#/eventform/' + id] : null });
   acts.rsvp = d => setRsvp(e, d.v);
   acts.share = () => shareEvent(e);
+  acts.addc = () => { states.newTrip = id; go('#/catchform/new') };
   acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
   const done = async (ok, msg) => { if (ok) { toast(msg); busy(true); try { await reload(); rerender() } finally { busy(false) } } };
   const markAtt = mid => e.att[mid] === 'Y' ? null : sb.from('attendance').upsert({ event_id: id, member_id: mid, attended: 'Y' }, { onConflict: 'event_id,member_id' });
@@ -1040,7 +1064,7 @@ R.trips = () => {
 };
 
 const catchRow = c => `<div class="r" ${isStaff() || c.mid === me.id ? `data-go="#/catchform/${c.id}"` : c.photo ? `data-act="view" data-src="${esc(c.photo)}"` : ''}>${c.photo ? `<img class="thumb" src="${esc(c.photo)}" loading="lazy" alt="">` : '<div class="thumb">🐟</div>'}
-  <div class="grow"><b>${esc(mname(c.mid))}</b> · ${esc(c.fish)}<div class="sub">${fmtD(c.date)} · ${+c.count || 0}마리${+c.size ? ` · 최대 ${+c.size}cm` : ''}${c.tripId && get('trips', c.tripId) ? ' · ' + esc(get('trips', c.tripId).name) : ''}</div></div>${isStaff() || c.mid === me.id ? '<span class="chev">›</span>' : ''}</div>`;
+  <div class="grow"><b>${esc(mname(c.mid))}</b> · ${esc(c.fish)}<div class="sub">${fmtD(c.date)} · ${+c.count || 0}마리${+c.size ? ` · 최대 ${+c.size}cm` : ''}${c.tripId && (get('trips', c.tripId) || get('events', c.tripId)) ? ' · ' + esc((get('trips', c.tripId) || get('events', c.tripId)).name) : ''}</div></div>${isStaff() || c.mid === me.id ? '<span class="chev">›</span>' : ''}</div>`;
 
 R.trip = id => {
   const x = get('trips', id); if (!x) return go('#/trips');
@@ -1087,14 +1111,15 @@ R.catchform = id => {
   const staff = isStaff();
   const c = get('catches', id) || { date: today(), tripId: states.newTrip || '', count: 1, mid: me.id };
   if (c.id && !staff && c.mid !== me.id) return history.back();
-  if (!c.id && c.tripId) c.date = get('trips', c.tripId)?.date || c.date;
+  const evOf = id => get('trips', id) || get('events', id);
+  if (!c.id && c.tripId) c.date = evOf(c.tripId)?.date || c.date;
   let photo = c.photo || '', newPhoto = null;  // newPhoto: 새로 고른 사진(dataURL), '' = 사진 빼기
   const fishes = [...new Set(['감성돔', '참돔', '우럭', '광어', '볼락', '농어', '벵에돔', '갑오징어', '쭈꾸미', '고등어', ...db.catches.map(x => x.fish).filter(Boolean)])];
   const phHtml = () => photo ? `<img class="photo" src="${esc(photo)}" data-act="view" data-src="${esc(photo)}" alt="조과 사진">` : '';
   screen(c.id ? '조과 수정' : '조과 기록', '', `<form id="fm" class="card">
     ${staff ? `<label>회원 *</label><select name="mid" required><option value="">회원 선택</option>${memberOpts(c.mid)}</select>` : `<label>회원</label><div><b>${esc(mname(c.mid))}</b></div>`}
     <label>날짜</label><input name="date" type="date" value="${esc(c.date || '')}">
-    <label>출조 (선택)</label><select name="tripId"><option value="">선택 안 함</option>${db.trips.slice().sort(byDateDesc).map(t => `<option value="${t.id}" ${t.id === c.tripId ? 'selected' : ''}>${esc(t.date)} ${esc(t.name)}</option>`).join('')}</select>
+    <label>어느 일정에서? (선택)</label><select name="tripId"><option value="">선택 안 함</option>${[...db.trips, ...db.events.filter(e => e.type === '정기동출' || e.id === c.tripId)].filter(x => (x.date || '') <= today() || x.id === c.tripId).sort(byDateDesc).slice(0, 60).map(t => `<option value="${t.id}" ${t.id === c.tripId ? 'selected' : ''}>${esc(t.date)} ${esc(t.name)}</option>`).join('')}</select>
     <label>어종 *</label><input name="fish" required list="fishes" value="${esc(c.fish || '')}"><datalist id="fishes">${fishes.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
     <div class="bar" style="margin:0"><div><label>마릿수</label><input name="count" type="number" inputmode="numeric" min="0" value="${+c.count || 0}"></div>
       <div><label>최대 크기 (cm)</label><input name="size" type="number" inputmode="decimal" min="0" step="0.1" value="${+c.size || ''}"></div></div>
@@ -1118,10 +1143,10 @@ R.catchform = id => {
     let oldPath = null;
     if (newPhoto) {
       const path = `${mid}/${crypto.randomUUID()}.jpg`;
-      if (!await api(sb.storage.from('photos').upload(path, await toBlob(newPhoto), { contentType: 'image/jpeg' }))) return;
+      if (!await api(sb.storage.from('photos').upload(path, await toBlob(newPhoto), PHOTO_OPT))) return;
       row.photo_path = path; oldPath = c.photo_path;
     } else if (newPhoto === '') { row.photo_path = null; oldPath = c.photo_path }
-    if (!await api(c.id ? sb.from('catches').update(row).eq('id', c.id) : sb.from('catches').insert(row), c.id ? '저장했습니다' : '등록했습니다')) return;
+    if (!await api(c.id ? sb.from('catches').update(row).eq('id', c.id) : sb.from('catches').insert(row), c.id ? '저장했습니다' : '등록했습니다')) { if (newPhoto) sb.storage.from('photos').remove([row.photo_path]); return }
     if (oldPath) sb.storage.from('photos').remove([oldPath]);
     await reload(); history.back();
   };
@@ -1158,7 +1183,7 @@ R.rank = () => {
 };
 
 // ───────── 채팅방 (승인된 회원 전원 한 방, 실시간)
-let chatMsgs = null, chatSub = null, unread = 0, chatAll = false, chatTimer = 0;
+let chatMsgs = null, chatSub = null, unread = 0, chatAll = false, chatTimer = 0, chatSel = null;  // chatSel: 눌러서 [복사]·[지우기]를 펼친 말풍선
 // 놓친 메시지 받아 오기: 화면이 꺼지거나 앱이 뒤로 가면 실시간 연결이 끊겨, 그 사이 메시지를 실시간으로는 못 받음
 async function catchUp() {
   if (!chatMsgs || !me) return;
@@ -1197,7 +1222,8 @@ function drawChat(newOne) {
     if (m.photo_path) { const u = esc(photoUrl(m.photo_path)); return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
       <img class="cimg" src="${u}" loading="lazy" data-act="view" data-src="${u}" alt="${esc(mname(m.member_id))}님이 보낸 사진">${canDel ? `<button class="sm gray" style="min-height:0;padding:2px 10px;margin-top:4px" data-act="delmsg" data-id="${m.id}" aria-label="이 사진 지우기">지우기</button>` : ''}<time>${hm(m.created_at)}</time></div>` }
     return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
-      ${canDel ? `<button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="delmsg" data-id="${m.id}" aria-label="${esc(m.body)} (눌러서 지우기)">${esc(m.body)}</button>` : `<div class="bub" style="cursor:auto">${esc(m.body)}</div>`}<time>${hm(m.created_at)}</time></div>`;
+      <button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="msel" data-id="${m.id}" aria-expanded="${chatSel == m.id}" aria-label="${esc(m.body)} (눌러서 복사${canDel ? '·지우기' : ''})">${esc(m.body)}</button>
+      ${chatSel == m.id ? `<div style="display:flex;gap:6px;margin-top:4px"><button class="sm gray" data-act="mcopy" data-id="${m.id}">📋 복사</button>${canDel ? `<button class="sm red" data-act="delmsg" data-id="${m.id}">🗑 지우기</button>` : ''}</div>` : ''}<time>${hm(m.created_at)}</time></div>`;
   }).join('') || empty('첫 메시지를 남겨 보세요'));
   if (!newOne || nearBottom) requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
 }
@@ -1210,6 +1236,8 @@ R.chat = async () => {
     if (data.length < 100) chatAll = true;
     const y = document.body.scrollHeight - scrollY; chatMsgs = [...data.reverse(), ...chatMsgs]; drawChat(true); scrollTo(0, document.body.scrollHeight - y);
   };
+  acts.msel = d => { chatSel = chatSel == d.id ? null : d.id; drawChat(true) };
+  acts.mcopy = d => { const m = chatMsgs.find(x => x.id == d.id); chatSel = null; drawChat(true); if (m) copyText(m.body, '복사했습니다. 붙여 넣을 곳을 길게 누르세요') };
   acts.delmsg = async d => {
     if (!confirm('이 메시지를 지울까요?')) return;
     const m = chatMsgs.find(x => x.id == d.id);
@@ -1219,7 +1247,7 @@ R.chat = async () => {
   acts.cphoto = () => pickFile('image/*', async f => {
     let img; try { img = await shrinkPhoto(f) } catch { return alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') }
     const path = `${me.id}/chat-${crypto.randomUUID()}.jpg`;
-    if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), { contentType: 'image/jpeg' }))) return;
+    if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), PHOTO_OPT))) return;
     const data = await api(sb.from('chat_messages').insert({ member_id: me.id, body: '', photo_path: path }).select().single());
     if (!data) { sb.storage.from('photos').remove([path]); return }
     onChat(data);
@@ -1315,14 +1343,15 @@ R.postform = id => {
   $('#fm').onsubmit = async e => {
     e.preventDefault(); const v = formVals(e.target);
     busy(true);
+    const fresh = [];  // 이번에 새로 올린 사진: 저장이 실패하면 지움
     try {
       const paths = [];
       for (const x of photos) {
         if (x.path) { paths.push(x.path); continue }
         const path = `${me.id}/board/${crypto.randomUUID()}.jpg`;
-        const { error } = await sb.storage.from('photos').upload(path, await toBlob(x.data), { contentType: 'image/jpeg' });
+        const { error } = await sb.storage.from('photos').upload(path, await toBlob(x.data), PHOTO_OPT);
         if (error) { error.photo = true; throw error }
-        paths.push(path);
+        paths.push(path); fresh.push(path);
       }
       const row = { title: v.title, body: v.body || '', photos: paths };
       const { data, error } = p ? await sb.from('posts').update({ ...row, updated_at: new Date().toISOString() }).eq('id', p.id).select('id').single()
@@ -1333,7 +1362,7 @@ R.postform = id => {
       if (!p) sb.functions.invoke('slf-admin', { body: { action: 'post', id: data.id } });  // 새 글 알림 (실패해도 글은 올라감)
       await reload(); toast(p ? '저장했습니다' : '올렸습니다');
       location.replace('#/post/' + data.id);
-    } catch (err) { alert((err?.photo ? '사진을 올리지 못했습니다.\n' : '') + errMsg(err) + '\n\n[자세한 내용: ' + (err?.message || err) + ']') } finally { busy(false) }
+    } catch (err) { if (fresh.length) sb.storage.from('photos').remove(fresh); alert((err?.photo ? '사진을 올리지 못했습니다.\n' : '') + errMsg(err) + '\n\n[자세한 내용: ' + (err?.message || err) + ']') } finally { busy(false) }
   };
 };
 
@@ -1801,6 +1830,7 @@ async function quietReload() {
   return false;
 }
 async function onResume() {
+  if (me && me.status === 'pending') return checkApproved();
   if (me?.status !== 'approved') return;
   const name = route()[0], keep = /form$/.test(name) || name === 'chat';
   if (String(new Date().getFullYear()) !== THIS_YEAR && !keep) return location.reload();  // 해가 바뀌면 처음부터 (올해 기준 집계)
