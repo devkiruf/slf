@@ -239,14 +239,16 @@ body.auth #pagebg{display:none}
 // ───────── 연결
 const CFG = window.SLF_CONFIG || {};
 const Cap = window.Capacitor, NATIVE = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
-const sb = CFG.url && CFG.anonKey ? supabase.createClient(CFG.url, CFG.anonKey) : null;
+// 60초 넘게 응답이 없으면 끊음: 오래 쉬었다 켜면 죽은 연결에 걸려 "처리 중…"이 몇 분씩 멈추는 일이 있어서
+const fetchT = (u, o = {}) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 60000); o.signal?.addEventListener('abort', () => c.abort()); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t)) };
+const sb = CFG.url && CFG.anonKey ? supabase.createClient(CFG.url, CFG.anonKey, { global: { fetch: fetchT } }) : null;
 const blank = () => ({ members: [], pending: [], rejected: [], events: [], trips: [], catches: [], notices: [], ledger: [], rewards: [], settings: {}, posts: [] });
 let db = blank(), me = null, loadedAt = 0;
 const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 22, APP_NAME = '3.7';
+const APP_VERSION = 23, APP_NAME = '3.8';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -309,18 +311,20 @@ const monthSel = (id, val) => `<select id="${id}"><option value="">전체 월</o
 const stat = (l, v, s = '', cls = '', link = '') => `<div class="stat" ${link ? `data-go="${link}"` : ''}><div class="l">${l}</div><div class="v ${cls}">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
 const seg = (items, cur) => `<div class="seg">${items.map(([v, t, attr]) => `<button class="${v === cur ? 'on' : ''}" ${attr}>${t}</button>`).join('')}</div>`;
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800) }
-const busy = on => { $('#busy').style.display = on ? 'flex' : 'none' };
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3000) }
+let busyN = 0;  // 겹쳐 켜도 마지막 작업이 끝날 때 꺼지게 셈
+const busy = on => { busyN = Math.max(0, busyN + (on ? 1 : -1)); $('#busy').style.display = busyN ? 'flex' : 'none' };
 
 // 서버 오류를 쉬운 말로
 function errMsg(e) {
   const m = e?.message || String(e);
+  if (/abort/i.test(m)) return '서버 응답이 없습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 해 보세요.';
   if (/fetch|network|Failed to|Load failed/i.test(m)) return '인터넷에 연결되지 않았습니다. 와이파이나 데이터를 켜고 다시 해 보세요.';
   if (/JWT|token|session/i.test(m)) return '로그인이 풀렸습니다. 앱을 다시 켜고 로그인해 주세요.';
   if (e?.code === '23503') return '연결된 기록(참석·회비·조과)이 있어 삭제할 수 없습니다.\n회원이면 [수정]에서 "활동 회원"을 꺼서 휴면으로, 일정이면 회비 납부 기록을 먼저 취소해 주세요.';
   if (e?.code === '23505') return '이미 등록된 휴대폰 번호입니다. 회원 명단에서 그 번호를 찾아보세요.';
   if (e?.code === '42501' || /row-level security|권한/.test(m)) return '이 일은 모임장·부방장만 할 수 있습니다. 필요하면 모임장·부방장에게 말씀해 주세요.';
-  return `저장하지 못했습니다. 입력한 내용을 확인하고 다시 해 보세요.\n(${m})`;
+  return `저장하지 못했습니다. 입력한 내용을 확인하고 다시 해 보세요.\n\n(참고: ${m})`;
 }
 // 서버 작업 실행: 실패하면 알리고 null
 async function api(q, okMsg) {
@@ -413,7 +417,8 @@ function screen(title, sub, html, opt = {}) {
 }
 async function del(q, msg, done = 'back') {
   if (!confirm(msg || '삭제할까요? 되돌릴 수 없습니다.')) return;
-  if (await api(q, '삭제했습니다')) { await reload(); done === 'back' ? history.back() : rerender(); return true }
+  busy(true);
+  try { if (await api(q, '삭제했습니다')) { await reload(); done === 'back' ? history.back() : rerender(); return true } } finally { busy(false) }
 }
 const staffOnly = () => { if (isStaff()) return false; go('#/'); return true };
 
@@ -557,6 +562,10 @@ async function logout() {
 }
 
 // ───────── 홈
+const backupWarn = () => {
+  const last = db.settings.last_backup, n = last ? Math.round((new Date(today()) - new Date(last)) / 864e5) : null;
+  return n === null || n > 30 ? `<div class="warn" data-go="#/backup">💾 <b>${n === null ? '앱에 남은 백업 기록이 없습니다' : `마지막 백업이 ${n}일 전입니다`}</b> — 눌러서 백업하세요</div>` : '';
+};
 R.home = () => {
   const t = today(), ym = t.slice(0, 7), staff = isStaff();
   const up = [...db.events.map(x => ({ x, k: x.type, link: '#/event/' + x.id })), ...db.trips.map(x => ({ x, k: '출조', link: '#/trip/' + x.id }))]
@@ -582,6 +591,7 @@ R.home = () => {
     const cs = db.catches.filter(c => inYear(c.date, THIS_YEAR));
     const due3 = rewardDue().length;
     cards = `${db.pending.length ? `<div class="warn" data-go="#/approvals">🔔 <b>가입 승인 대기 ${db.pending.length}명</b> — 눌러서 승인하세요</div>` : ''}
+      ${backupWarn()}
       ${due3 ? `<div class="warn" data-go="#/rewards">🎁 <b>3번 연속 참석 상품 대상 ${due3}건</b> — 눌러서 확인하세요</div>` : ''}
       <div class="g2">
       ${stat('활동 회원', db.members.filter(m => m.active).length + '명', `전체 ${db.members.length}명`, '', '#/members')}
@@ -807,19 +817,22 @@ R.eventform = id => {
       <div><label>모이는 시간</label><input name="time" type="time" value="${esc(e.time || '')}"></div></div>
     <label>모이는 곳</label><input name="meeting" value="${esc(e.meeting || '')}" placeholder="예: 궁평항 공영주차장">
     <div id="placeBox" ${noPlace(kind) ? 'hidden' : ''}><label>낚시 장소</label><input name="place" value="${esc(e.place || '')}" placeholder="예: 궁평항 방파제 / ○○호 선상"></div>
-    <label>1인 회비 (원, 없으면 0)</label><input name="fee" type="number" inputmode="numeric" min="0" step="1000" value="${+e.fee || 0}">
+    <div id="feeBox" ${kind === '출조' ? 'hidden' : ''}><label>1인 회비 (원, 없으면 0)</label><input name="fee" type="number" inputmode="numeric" min="0" step="1000" value="${+e.fee || 0}"></div>
     <label>메모</label><textarea name="memo" style="min-height:90px">${esc(e.memo || '')}</textarea>
     <label>사진 (1장)</label><div id="ph">${phHtml()}</div>
     <div class="g2" style="margin:8px 0 0"><button type="button" class="gray" data-act="pick">📷 사진 넣기</button><button type="button" class="gray" data-act="nophoto">사진 빼기</button></div>
     ${e.id ? '' : '<label class="chk"><input type="checkbox" name="push" checked> 회원 휴대폰에 새 일정 알림 보내기</label>'}
     <button class="wide" style="margin:18px 0 0">저장</button></form>`, { back: true });
-  $('#fm [name=kind]').onchange = ev => { $('#placeBox').hidden = noPlace(ev.target.value) };
+  $('#fm [name=kind]').onchange = ev => { $('#placeBox').hidden = noPlace(ev.target.value); $('#feeBox').hidden = ev.target.value === '출조' };  // 출조 회비는 앱에서 걷지 않음
   acts.pick = () => pickFile('image/*', async f => { try { newPhoto = photo = await shrinkPhoto(f); $('#ph').innerHTML = phHtml() } catch { alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') } });
   acts.nophoto = () => { newPhoto = ''; photo = ''; $('#ph').innerHTML = '' };
   $('#fm').onsubmit = async ev => {
     ev.preventDefault(); const v = formVals(ev.target), push = !!v.push; delete v.push;
-    v.fee = Math.max(0, parseInt(v.fee) || 0);
+    v.fee = v.kind === '출조' ? 0 : Math.max(0, parseInt(v.fee) || 0);
     if (noPlace(v.kind)) v.place = '';
+    // 회비를 바꾸면 이미 낸 사람의 납부 상태(완납·일부 납부)가 달라지므로 한 번 확인
+    const paidN = Object.keys(e.pay || {}).length;
+    if (e.id && paidN && v.fee !== (+e.fee || 0) && !confirm(`회비를 ${won(e.fee)}에서 ${won(v.fee)}으로 바꿉니다.\n이미 납부한 ${paidN}명의 납부 상태(완납·일부 납부)가 새 금액 기준으로 바뀝니다. 바꿀까요?`)) return;
     let oldPath = null;
     if (newPhoto) {
       const path = `${me.id}/ev-${crypto.randomUUID()}.jpg`;
@@ -888,7 +901,7 @@ R.event = id => {
   acts.rsvp = d => setRsvp(e, d.v);
   acts.share = () => shareEvent(e);
   acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
-  const done = async (ok, msg) => { if (ok) { toast(msg); await reload(); rerender() } };
+  const done = async (ok, msg) => { if (ok) { toast(msg); busy(true); try { await reload(); rerender() } finally { busy(false) } } };
   const markAtt = mid => e.att[mid] === 'Y' ? null : sb.from('attendance').upsert({ event_id: id, member_id: mid, attended: 'Y' }, { onConflict: 'event_id,member_id' });
   acts.pay = async d => {
     const p = e.pay[d.m];
@@ -901,10 +914,17 @@ R.event = id => {
   };
   acts.amt = async d => {
     const s = prompt(`${mname(d.m)} 회원이 낸 금액 합계 (원)`, paidAmt(e, d.m) || e.fee); if (s === null) return;
-    const amt = Math.max(0, parseInt(digits(s)) || 0);
-    if (!await api(sb.from('payments').delete().eq('event_id', id).eq('member_id', d.m))) return;
-    if (amt) { const a = markAtt(d.m); if (a && !await api(a)) return; await api(sb.from('payments').insert({ event_id: id, member_id: d.m, amount: amt, paid_on: today() })) }
-    done(true, '저장했습니다');
+    const amt = Math.max(0, parseInt(digits(s)) || 0), rows = e.pay[d.m]?.rows || [];
+    if (!amt) {
+      if (!rows.length) return;
+      if (!confirm(`0원을 넣으면 ${mname(d.m)} 회원의 납부 기록이 지워집니다. 지울까요?`)) return;
+      return done(await api(sb.from('payments').delete().eq('event_id', id).eq('member_id', d.m)), '납부 기록을 지웠습니다');
+    }
+    const a = markAtt(d.m); if (a && !await api(a)) return;
+    // 있던 기록은 첫 줄만 금액을 고치고 나머지를 지움 (지우고 다시 넣다가 실패하면 기록이 사라지므로)
+    if (!rows.length) return done(await api(sb.from('payments').insert({ event_id: id, member_id: d.m, amount: amt, paid_on: today() })), '저장했습니다');
+    if (!await api(sb.from('payments').update({ amount: amt }).eq('id', rows[0].id))) return;
+    done(rows.length < 2 || await api(sb.from('payments').delete().in('id', rows.slice(1).map(r => r.id))), '저장했습니다');
   };
   acts.payAll = async () => {
     const list = Object.keys(e.att).filter(mid => owed(e, mid));
@@ -934,6 +954,7 @@ function checkScreen({ title, sub, x, field, buttons }) {
   acts.f = d => { s.f = d.v; rerender() };
   acts.tog = async d => {
     const old = map[d.m], nv = old === d.v ? null : d.v;
+    if (field === 'attended' && old === 'Y' && owed(x, d.m) && !confirm(`${mname(d.m)}님은 회비 미납 상태입니다(${won(owed(x, d.m))}).\n참석을 빼면 미납 기록도 사라집니다. 뺄까요?`)) return;
     if (nv) map[d.m] = nv; else delete map[d.m];  // 먼저 화면에 반영하고 서버에 저장
     $('#list').innerHTML = list(); $('#done').textContent = `완료 · ${buttons[0][1]} ${count()}명`;
     const { error } = await sb.from('attendance').upsert({ event_id: x.id, member_id: d.m, [field]: nv }, { onConflict: 'event_id,member_id' });
@@ -1321,6 +1342,7 @@ R.more = () => {
   const staff = isStaff();
   const item = (icon, t, sub, link, gold) => `<div class="r" data-go="${link}"><div class="mi ${gold ? 'gold' : ''}">${icon}</div><div class="grow"><b>${t}</b><div class="sub">${sub}</div></div><span class="chev">›</span></div>`;
   screen('더보기', `${me.name} · ${ROLE[me.role]}`, `<div class="card club"><img src="icon.png" alt=""><div class="grow"><b style="font-size:1.1rem">바다생활낚시 SLF</b><div class="sub">${APP_NAME} · 회원 ${db.members.length}명</div></div></div>
+    <div id="pushOff"></div>
     <div class="card"><div class="rows">
     ${item('👥', '회원 명단', `${db.members.length}명`, '#/members')}
     ${item('📢', '공지사항', `${db.notices.length}건`, '#/notices')}
@@ -1340,6 +1362,7 @@ R.more = () => {
     <button class="wide gray" data-act="reload">🔄 새로고침</button>
     <p class="sub center">바다생활낚시 SLF · ${APP_NAME}</p>`);
   acts.reload = async () => { busy(true); await refresh(); busy(false); toast('최신 내용으로 바꿨습니다') };
+  Push?.checkPermissions().then(p => { if (p.receive === 'denied' && $('#pushOff')) $('#pushOff').innerHTML = '<div class="warn">🔕 <b>알림이 꺼져 있어요.</b><br>공지·새 일정·새 버전 알림을 받으려면<br>휴대폰 <b>설정 → 애플리케이션 → SLF → 알림</b>을 켜 주세요.</div>' }).catch(() => {});
 };
 
 // 3번 연속 참석 상품 (모임장·부방장)
@@ -1506,10 +1529,12 @@ R.backup = () => {
   acts.backup = async () => {
     busy(true);
     try {
-      const tables = ['members', 'events', 'attendance', 'payments', 'ledger', 'catches', 'notices', 'rewards', 'settings', 'posts', 'audit_log'];
+      const tables = ['members', 'events', 'attendance', 'payments', 'ledger', 'catches', 'notices', 'rewards', 'settings', 'posts', 'audit_log', 'chat_messages'];  // 채팅은 백업만 (되살리기는 본인 글만 쓸 수 있어 제외)
       const data = Object.fromEntries(await Promise.all(tables.map(async t => [t, await fetchAll(t)])));
       busy(false);
       shareFile(`SLF서버백업_${d}.json`, JSON.stringify({ format: 'slf-server-1', exported: new Date().toISOString(), ...data }));
+      // 마지막 백업 날짜를 남겨 30일 넘으면 홈에서 알려 줌
+      sb.from('settings').upsert({ key: 'last_backup', value: d, updated_at: new Date().toISOString() }).then(({ error }) => { if (!error) db.settings.last_backup = d });
     } catch (e) { busy(false); alert(errMsg(e)) }
   };
 };
@@ -1649,7 +1674,7 @@ async function registerPush() {
     Push.addListener('registration', async t => { pushToken = t.value; await sb.from('push_tokens').upsert({ token: t.value, member_id: me.id, updated_at: new Date().toISOString() }) });
     Push.addListener('pushNotificationActionPerformed', a => go(a.notification?.data?.route || '#/notices'));
     let p = await Push.checkPermissions();
-    if (p.receive === 'prompt') p = await Push.requestPermissions();
+    if (p.receive.startsWith('prompt')) p = await Push.requestPermissions();  // 'prompt-with-rationale' = 한 번 거절한 상태, 다시 물어봄
     if (p.receive === 'granted') await Push.register();
   } catch (e) { console.warn('push', e) }
 }
@@ -1769,16 +1794,30 @@ async function render() {
 }
 // 앱이 다시 앞으로 왔을 때 최신 내용 받기.
 // 입력 화면(글쓰기·조과 기록 등)은 다시 그리지 않음: 사진 고르기 창에서 돌아올 때 적던 내용과 고른 사진이 지워지지 않게
-function onResume() {
+// 채팅 화면도 다시 그리지 않음: 쓰던 메시지가 지워지지 않게 새 메시지만 받음
+// 폰이 막 깨어난 직후엔 인터넷이 아직 안 붙어 있을 수 있어, 실패하면 2초 간격으로 몇 번 더 해 보고 그래도 안 되면 창 대신 짧은 안내만
+async function quietReload() {
+  for (let i = 0; i < 3; i++) { try { await reload(); return true } catch { await new Promise(r => setTimeout(r, 2000)) } }
+  return false;
+}
+async function onResume() {
   if (me?.status !== 'approved') return;
-  countUnread();
-  if (/form$/.test(route()[0])) reload().catch(() => {});
-  else refresh();
+  const name = route()[0], keep = /form$/.test(name) || name === 'chat';
+  if (String(new Date().getFullYear()) !== THIS_YEAR && !keep) return location.reload();  // 해가 바뀌면 처음부터 (올해 기준 집계)
+  checkVersion();
+  countUnread().catch(() => {});
+  if (chatSub && chatSub.state !== 'joined') { sb.removeChannel(chatSub); chatSub = null; subscribeChat() }  // 오래 꺼져 있다 끊긴 실시간 채팅 다시 연결
+  if (name === 'chat') catchUp().catch(() => {});
+  const ok = await quietReload();
+  if (!ok) return toast('인터넷 연결을 확인해 주세요. 연결되면 더보기 → 새로고침');
+  if (!keep && route()[0] === name) rerender();
 }
 async function boot() {
   if (!sb) { screen('설정 필요', '', '<div class="card">config.js에 Supabase 주소와 키를 넣어 주세요.</div>', { notabs: true }); return }
-  const { data: { session } } = await sb.auth.getSession();
+  const { data: { session }, error: se } = await sb.auth.getSession();
   me = null;
+  // 오래 쉬었다 켜면 로그인 연장(토큰 갱신)이 필요한데, 그 순간 인터넷이 안 되면 로그인이 풀린 것처럼 로그인 화면이 떴음
+  if (se && !session) { screen('연결 오류', '', `<div class="card center"><p>${esc(errMsg(se))}</p><button class="wide" data-act="retry">다시 시도</button></div>`, { notabs: true }); acts.retry = boot; return }
   if (session) {
     const { data, error } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle();
     if (error) { screen('연결 오류', '', `<div class="card center"><p>${esc(errMsg(error))}</p><button class="wide" data-act="retry">다시 시도</button></div>`, { notabs: true }); acts.retry = boot; return }
@@ -1800,11 +1839,22 @@ document.addEventListener('click', e => {
   if (a && acts[a.dataset.act]) { e.preventDefault(); return acts[a.dataset.act](a.dataset) }
   const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
 });
+// 저장 버튼을 두 번 눌러 두 번 저장되지 않게: 저장이 끝나고 화면이 바뀔 때까지 "처리 중…"을 띄우고 다시 누르기는 무시 (채팅 입력은 제외)
+let submitting = false;
+document.addEventListener('submit', async e => {
+  const f = e.target, h = f.onsubmit;
+  if (!h || f.id === 'chatForm') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (submitting) return;
+  submitting = true; busy(true);
+  try { await h.call(f, e) } finally { submitting = false; busy(false) }
+}, true);
 $('#viewer').onclick = closeViewer;
 $('#back').onclick = () => history.back();
 if (NATIVE) {
   Cap.Plugins.App.addListener('backButton', () => {
     if ($('#viewer').style.display === 'flex') return $('#viewer').click();
+    if (busyN) return;  // 처리 중에는 뒤로가기 무시
     if (location.hash && location.hash !== '#/') history.back(); else Cap.Plugins.App.exitApp();
   });
   Cap.Plugins.App.addListener('appStateChange', s => { if (s.isActive) onResume() });
