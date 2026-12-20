@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#d9ecf8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#061325">
 <meta name="color-scheme" content="light dark">
 <title>바다생활낚시 SLF</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Roboto+Slab:wght@900&display=swap">
@@ -14,31 +14,57 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* ───── SLF 4.6 애플 스타일: 폰 설정(밝게/어둡게)을 따라감. 색 대비는 모두 4.5:1 이상 */
 :root{color-scheme:light;
-  --bg:#f2f2f7;--card:rgba(255,255,255,.94);--card-solid:#fff;--bar:rgba(249,249,251,.88);--sheet:#fff;--menu:rgba(250,250,252,.97);
-  --ink:#1c1c1e;--muted:#6c6c70;--faint:#c4c4c7;--line:rgba(60,60,67,.14);--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.2);
+  --bg:#d9ecf8;--card:rgba(245,250,255,.94);--card-solid:#f5faff;--bar:rgba(222,239,251,.88);--sheet:#f3f9ff;--menu:rgba(240,247,253,.97);
+  --ink:#0b2540;--muted:#4a6580;--faint:#a9c1d6;--line:rgba(30,90,150,.16);--fill:rgba(40,120,190,.1);--fill2:rgba(40,120,190,.18);
   --accent:#0066cc;--accent-btn:#0066cc;--tint:rgba(0,102,204,.1);
   --gold-t:#b25000;--green:#1f7a35;--red:#d70015;--coral:#d70015;--orange:#a84d00;--purple:#7d3fb0;--badge:#d70015;
-  --bub:#e9e9eb;--shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.05);--veil-a:rgba(0,0,0,0);--veil-b:rgba(0,0,0,.25);--btn2:#ebebf0;--seg:#e4e4e9;--field-line:rgba(60,60,67,.36);--wm-s:#0077a8;--wm-l:#6c6c70;--wm-f:#b25000;
-  --cb-bg:#e1edf8;--cb:#0055b3;--co-bg:#f8ebdd;--co:#a84d00;--cg-bg:#e2f1e6;--cg:#1f7a35;--cr-bg:#f9e0e2;--cr:#c00013;--cp-bg:#eee5f6;--cp:#7d3fb0;--cy-bg:#ececee;--cy:#4f4f55;
+  --bub:#dcebf7;--shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.05);--veil-a:rgba(0,0,0,0);--veil-b:rgba(0,0,0,.25);--btn2:#dcebf7;--seg:#cfe3f3;--field-line:rgba(30,80,130,.4);--wm-s:#0077a8;--wm-l:#4a6580;--wm-f:#b25000;
+  --cb-bg:#e1edf8;--cb:#0055b3;--co-bg:#f8ebdd;--co:#a84d00;--cg-bg:#e2f1e6;--cg:#1f7a35;--cr-bg:#f9e0e2;--cr:#c00013;--cp-bg:#eee5f6;--cp:#7d3fb0;--cy-bg:#dde8f2;--cy:#3f5a75;
   --navy:var(--accent);--blue:var(--accent);--cyan-t:var(--accent);--gold:var(--gold-t);--surface:var(--card);--surface-elev:var(--bub)}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;
-  --bg:#000;--card:rgba(28,28,30,.92);--card-solid:#1c1c1e;--bar:rgba(22,22,24,.86);--sheet:#1c1c1e;--menu:rgba(44,44,46,.97);
-  --ink:#f5f5f7;--muted:#98989f;--faint:#5a5a5f;--line:rgba(84,84,88,.5);--fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.32);
-  --accent:#409cff;--accent-btn:#0071e3;--tint:rgba(64,156,255,.16);
+  --bg:#061325;--card:rgba(14,34,62,.9);--card-solid:#0e223e;--bar:rgba(7,23,45,.88);--sheet:#0e223e;--menu:rgba(20,46,82,.97);
+  --ink:#f4f8ff;--muted:#9ab5d1;--faint:#4d6683;--line:rgba(110,178,235,.18);--fill:rgba(110,178,235,.14);--fill2:rgba(110,178,235,.22);
+  --accent:#4fc3f5;--accent-btn:#0071e3;--tint:rgba(79,195,245,.16);
   --gold-t:#ffd60a;--green:#30d158;--red:#ff6961;--coral:#ff6961;--orange:#ff9f0a;--purple:#da8fff;
-  --bub:#2c2c2e;--shadow:none;--veil-a:rgba(0,0,0,.15);--veil-b:rgba(0,0,0,.55);--btn2:#2c2c2e;--seg:#1c1c1e;--field-line:rgba(120,120,128,.55);--wm-s:#35b5d9;--wm-l:#9b9b9b;--wm-f:#f5a12f;
-  --cb-bg:#1d2a3a;--cb:#70b7ff;--co-bg:#33281a;--co:#ffb340;--cg-bg:#1c3022;--cg:#5ee07f;--cr-bg:#3a1f1f;--cr:#ff8a84;--cp-bg:#2f2238;--cp:#e0a6ff;--cy-bg:#2c2c2e;--cy:#c7c7cc}}
+  --bub:#173459;--shadow:none;--veil-a:rgba(6,19,37,.25);--veil-b:rgba(6,19,37,.65);--btn2:#173459;--seg:#0b1d36;--field-line:rgba(110,178,235,.4);--wm-s:#35b5d9;--wm-l:#9b9b9b;--wm-f:#f5a12f;
+  --cb-bg:#12304f;--cb:#70b7ff;--co-bg:#33281a;--co:#ffb340;--cg-bg:#1c3022;--cg:#5ee07f;--cr-bg:#3a1f1f;--cr:#ff8a84;--cp-bg:#2f2238;--cp:#e0a6ff;--cy-bg:#173459;--cy:#c7d6e6}}
 /* 로그인 화면은 사진 위라 늘 어둡게 */
 body.auth{color-scheme:dark;--card:rgba(28,28,30,.82);--ink:#f5f5f7;--muted:#98989f;--line:rgba(84,84,88,.5);--fill:rgba(118,118,128,.24);--accent:#409cff;--accent-btn:#0071e3;--tint:rgba(64,156,255,.16);--gold-t:#ffd60a;--red:#ff6961;--coral:#ff6961;--green:#30d158;--bar:transparent;--bg:#000;--card-solid:#1c1c1e;--btn2:#2c2c2e;--seg:#1c1c1e;--faint:#5a5a5f;--fill2:rgba(118,118,128,.32);--field-line:rgba(120,120,128,.55);--wm-s:#35b5d9;--wm-l:#9b9b9b;--wm-f:#f5a12f;--cr-bg:#3a1f1f;--cr:#ff8a84}
 /* 휴대폰에서 "웹페이지 같은 티" 없애기 */
 html{-webkit-text-size-adjust:100%;overscroll-behavior:none;scroll-padding-top:90px;scroll-padding-bottom:96px;background:var(--bg);min-height:100%}
 button,a,[data-go],[data-act],nav.tabs a{touch-action:manipulation}
 button,nav.tabs a,.chip,.seg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-button{transition:transform .15s ease-out,opacity .15s ease-out}
-button:not(:disabled):active{transform:scale(.96);opacity:.75}
-.r[data-go]:active,.r[data-act]:active{background-color:var(--fill)}.stat[data-go]:active,.warn[data-go]:active,.card[data-go]:active,.ccard:active{filter:brightness(.94)}
-nav.tabs a:active svg{transform:scale(.96)}
-@media (prefers-reduced-motion:reduce){button,button:not(:disabled):active,nav.tabs a:active svg{transition:none;transform:none}}
+/* 누름 반응: 손가락이 닿는 순간 .pressed (빠르게 탭해도 보이게 JS가 잠깐 유지) */
+.r.pressed,.r[data-go]:active,.r[data-act]:active{background-color:var(--fill)}
+.pressed:is(.stat,.warn,.card,.ccard){filter:brightness(.94)}
+button.pressed:not(:disabled),a.btn.pressed{opacity:.8}
+@media (prefers-reduced-motion:no-preference){
+button,a.btn,nav.tabs a svg,.card,.stat,.ccard,.warn,.r,.chip,.ctile{transition:transform .18s cubic-bezier(.2,0,0,1),background-color .18s ease-out,filter .18s ease-out,opacity .18s ease-out}
+button.pressed:not(:disabled),a.btn.pressed{transform:scale(.96)}
+.pressed:is(.card,.stat,.ccard,.warn,.ctile){transform:scale(.98)}
+nav.tabs a.pressed svg{transform:scale(.84)}
+nav.tabs a.on svg{animation:tabpop .34s cubic-bezier(.2,0,0,1)}
+@keyframes tabpop{40%{transform:scale(1.14)}}
+/* 화면 전환: 들어갈 땐 오른쪽에서, 돌아올 땐 왼쪽에서, 탭은 아래에서 살짝 */
+#app.v-push>:not(.dock){animation:vpush .34s cubic-bezier(.2,0,0,1) both}
+#app.v-pop>:not(.dock){animation:vpop .34s cubic-bezier(.2,0,0,1) both}
+#app.v-tab>:not(.dock){animation:vtab .26s cubic-bezier(.2,0,0,1) both}
+#app.v-tab>:nth-child(2){animation-delay:.03s}#app.v-tab>:nth-child(3){animation-delay:.06s}#app.v-tab>:nth-child(n+4){animation-delay:.09s}
+header.v-push .t,header.v-pop .t,header.v-tab .t{animation:vfade .26s ease-out both}
+@keyframes vpush{from{opacity:0;transform:translateX(36px)}}
+@keyframes vpop{from{opacity:0;transform:translateX(-36px)}}
+@keyframes vtab{from{opacity:0;transform:translateY(10px)}}
+/* 아래에서 올라오는 시트, 펼쳐지는 메뉴, 떠오르는 안내 */
+#sheet:not([hidden]){animation:vfade .22s ease-out}
+#sheet:not([hidden]) .box{animation:sheetup .38s cubic-bezier(.2,0,0,1)}
+@keyframes sheetup{from{transform:translateY(100%)}}
+#rmenu:not([hidden]) .pop{animation:menuin .22s cubic-bezier(.2,0,0,1);transform-origin:top right}
+@keyframes menuin{from{opacity:0;transform:scale(.86)}}
+.toast:not(.show){transform:translate(-50%,12px)}
+}
+@keyframes vfade{from{opacity:0}}
+body{overflow-x:clip}
+@media (prefers-reduced-motion:reduce){#app.v-push>:not(.dock),#app.v-pop>:not(.dock),#app.v-tab>:not(.dock){animation:vfade .2s ease-out both}}
 html{font-size:17px}
 body{margin:0;min-height:100dvh;background:transparent;color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,"Noto Sans KR",sans-serif;line-height:1.45;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 body.dockpad{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
@@ -88,13 +114,13 @@ button.sm{min-height:44px;padding:6px 14px;font-size:.9rem;border-radius:999px}
 .c-gray{background:var(--cy-bg);color:var(--cy)}
 .chev{color:var(--faint);font-size:1.4rem;font-weight:300}
 dl.kv{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:8px;margin:4px 0}dl.kv dt{white-space:nowrap}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}html.big dl.kv{grid-template-columns:minmax(0,1fr);row-gap:2px}html.big dl.kv dd{margin-bottom:8px}@media (max-width:359px){dl.kv{grid-template-columns:minmax(0,1fr);row-gap:2px}dl.kv dd{margin-bottom:8px}}
-.avatar{width:42px;height:42px;flex:none;border-radius:50%;background:linear-gradient(180deg,#8e8e93,#636366);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+.avatar{width:42px;height:42px;flex:none;border-radius:50%;background:linear-gradient(180deg,#6d8aa8,#46607d);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
 .thumb{width:56px;height:56px;flex:none;border-radius:10px;object-fit:cover;background:var(--fill);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.6rem}
 .empty{color:var(--muted);text-align:center;padding:22px 0;margin:0}
 .seg{display:flex;background:var(--seg);border-radius:10px;padding:2px;margin-bottom:14px;gap:2px}
 .seg button{flex:1;min-width:0;background:none;color:var(--ink);min-height:44px;border-radius:8px;padding:4px 3px;font-size:.86rem;font-weight:500;line-height:1.2;overflow-wrap:anywhere}
 .seg button.on{background:var(--card-solid);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
-@media (prefers-color-scheme:dark){.seg button.on{background:#636366}}
+@media (prefers-color-scheme:dark){.seg button.on{background:#2a5585}}
 .bar{display:flex;gap:8px;margin-bottom:12px}.bar>*{flex:1;min-width:0}
 input,select,textarea{width:100%;font:inherit;letter-spacing:0;padding:11px 12px;border:1px solid var(--field-line);border-radius:10px;background:var(--card-solid);color:var(--ink);min-height:50px;color-scheme:inherit}
 .bar>input,.bar>select{background:var(--btn2);border-color:transparent}
@@ -124,7 +150,7 @@ nav.tabs a svg{display:block;width:25px;height:25px;margin:0 auto 2px;stroke-wid
 nav.tabs a.on{color:var(--accent);font-weight:600}nav.tabs a.on svg{stroke-width:2.1}
 .dock{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));padding:10px 16px;background:linear-gradient(transparent,var(--bg) 35%);z-index:9}
 .dock button{width:100%;max-width:688px;display:block;margin:auto}
-.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,30,32,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:11px 20px;border-radius:999px;font-size:.92rem;font-weight:500;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;max-width:85%;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,30,32,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:11px 20px;border-radius:999px;font-size:.92rem;font-weight:500;text-align:center;opacity:0;transition:opacity .25s ease-out,transform .3s cubic-bezier(.2,0,0,1);pointer-events:none;z-index:30;max-width:85%;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .toast.show{opacity:1}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:35;color:#fff;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 #rmenu{position:fixed;inset:0;z-index:36}#rmenu[hidden]{display:none}
@@ -435,6 +461,7 @@ const states = {};
 const st = (init = {}) => states[location.hash] ||= { q: '', f: '', ...init };
 let acts = {};
 function screen(title, sub, html, opt = {}) {
+  app.classList.remove('v-push', 'v-pop', 'v-tab');  // 같은 화면을 다시 그릴 땐 움직이지 않음
   $('#title').textContent = title; $('#subtitle').textContent = sub || ''; document.title = title.includes('SLF') ? title : title + ' · 바다생활낚시 SLF';
   $('#back').hidden = !opt.back;
   const a = $('#act'); a.hidden = !opt.action;
@@ -1393,7 +1420,9 @@ async function openRoomMenu(k, from) {
   menuFrom = from; $('#rmenu').hidden = false;
   const r = from?.getBoundingClientRect() || { right: innerWidth - 12, bottom: 120, top: 120 }, h = pop.offsetHeight;
   pop.style.right = Math.max(8, innerWidth - r.right) + 'px';
-  pop.style.top = (r.bottom + 4 + h > innerHeight - 70 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  const up = r.bottom + 4 + h > innerHeight - 70;
+  pop.style.top = (up ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  pop.style.transformOrigin = up ? 'bottom right' : 'top right';
   pop.querySelector('button')?.focus();
 }
 function closeRoomMenu(refocus = true) { if ($('#rmenu').hidden) return; $('#rmenu').hidden = true; if (refocus) menuFrom?.focus?.(); menuFrom = null }
@@ -2029,7 +2058,38 @@ async function render() {
   const bg = PAGEBG[tab]; bg ? document.body.dataset.bg = bg : delete document.body.dataset.bg;
   R[name](arg); scrollTo(0, 0);
   $('#title').focus({ preventScroll: true });
+  animateNav(name, tab, arg);
 }
+// 화면 전환 방향: 방문 기록마다 시각을 적어 두고 비교. 다른 탭 → 아래에서, 뒤로(더 옛 기록)·탭의 첫 화면 → 왼쪽에서, 새 화면 → 오른쪽에서
+let navN = 0, navTab = '';
+function animateNav(name, tab, arg) {
+  let n = history.state?.n; if (!n) { n = Date.now(); try { history.replaceState({ ...(history.state || {}), n }, '') } catch {} }
+  const kind = n === navN ? '' : tab !== navTab ? 'v-tab' : n < navN || name === tab && !arg ? 'v-pop' : 'v-push';
+  const first = !navTab; navN = n; navTab = tab;
+  if (first || !kind) return;
+  const els = [app, document.querySelector('header')];
+  for (const el of els) { el.classList.remove('v-push', 'v-pop', 'v-tab'); void el.offsetWidth; el.classList.add(kind) }
+  clearTimeout(animateNav.t); animateNav.t = setTimeout(() => els.forEach(el => el.classList.remove('v-push', 'v-pop', 'v-tab')), 600);
+}
+// 누름 반응: 손가락이 닿는 즉시 표시, 빠른 탭도 보이게 잠깐 유지, 스크롤로 바뀌면 바로 해제. 앱에선 짧은 진동
+const PRESSABLE = 'button,a.btn,nav.tabs a,[data-go],[data-act]';
+let pressEl = null, pressAt = 0, pressXY = [0, 0];
+function unpress(now) {
+  const el = pressEl; if (!el) return; pressEl = null;
+  const wait = now ? 0 : Math.max(0, 110 - (Date.now() - pressAt));
+  setTimeout(() => { if (el !== pressEl) el.classList.remove('pressed') }, wait);  // 그 사이 다시 눌렀으면 유지
+}
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest(PRESSABLE);
+  if (!el || el.disabled || el.closest('[hidden]')) return;
+  unpress(true); pressEl = el; pressAt = Date.now(); pressXY = [e.clientX, e.clientY]; el.classList.add('pressed');
+}, { passive: true });
+document.addEventListener('pointermove', e => { if (pressEl && Math.hypot(e.clientX - pressXY[0], e.clientY - pressXY[1]) > 10) unpress(true) }, { passive: true });
+document.addEventListener('pointerup', () => unpress(), { passive: true });
+document.addEventListener('pointercancel', () => unpress(true), { passive: true });
+addEventListener('scroll', () => unpress(true), { passive: true });
+const Tick = NATIVE && Cap.registerPlugin ? Cap.registerPlugin('Tick') : null;  // 손끝 진동 (폰의 '터치 시 진동' 설정을 따름)
+document.addEventListener('click', e => { const el = e.target.closest(PRESSABLE); if (Tick && el && !el.disabled && !el.matches('.bub,.who')) Tick.tap().catch(() => {}) }, true);
 // 앱이 다시 앞으로 왔을 때 최신 내용 받기.
 // 입력 화면(글쓰기·조과 기록 등)은 다시 그리지 않음: 사진 고르기 창에서 돌아올 때 적던 내용과 고른 사진이 지워지지 않게
 // 채팅 화면도 다시 그리지 않음: 쓰던 메시지가 지워지지 않게 새 메시지만 받음
