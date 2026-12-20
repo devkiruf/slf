@@ -128,7 +128,7 @@ nav.tabs a.on::before{content:"";position:absolute;top:-1px;left:22%;right:22%;h
 .msg time{font-size:.74rem;color:var(--muted);margin:2px 6px}
 .day{align-self:center;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.08);border-radius:999px;padding:3px 12px;margin:8px 0}
 .one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.cnt{display:inline-block;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font-size:.75rem;font-weight:800;line-height:20px;padding:0 6px;text-align:center;margin-top:4px}
-.dock.chatbar{display:flex;gap:8px;align-items:center}.cimg{display:block;max-width:min(240px,70vw);max-height:300px;border-radius:14px;object-fit:cover;cursor:zoom-in;outline:1px solid oklch(1 0 0 / .1);outline-offset:-1px}.dock.chatbar textarea{flex:1;min-width:0;min-height:50px;max-height:130px;resize:none;overflow-y:auto;line-height:1.4}.dock.chatbar button{width:auto;margin:0;flex:none}
+.dock.chatbar{display:flex;gap:8px;align-items:center}.cimg{display:block;width:min(240px,70vw);height:240px;max-width:min(240px,70vw);max-height:300px;border-radius:14px;object-fit:cover;cursor:zoom-in;outline:1px solid oklch(1 0 0 / .1);outline-offset:-1px}.dock.chatbar textarea{flex:1;min-width:0;min-height:50px;max-height:130px;resize:none;overflow-y:auto;line-height:1.4}.dock.chatbar button{width:auto;margin:0;flex:none}
 .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}.pgrid div{position:relative}.pgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .pgrid button{position:absolute;top:4px;right:4px;min-height:32px;width:32px;padding:0;border-radius:16px;background:rgba(4,13,26,.8);color:#fff}
@@ -249,7 +249,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 28, APP_NAME = '4.3';
+const APP_VERSION = 29, APP_NAME = '4.4';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -290,6 +290,8 @@ const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
 const byDateDesc = (a, b) => (b.date || '').localeCompare(a.date || '');
 const byDate = (a, b) => (a.date || '').localeCompare(b.date || '');
 const go = h => { location.hash = h };
+// "3만", "2만5천", "30,000원" → 숫자
+const parseWon = x => { let s = String(x || '').replace(/[,\s원]/g, ''), t = 0, m; if ((m = s.match(/^([\d.]+)만(.*)$/))) { t += parseFloat(m[1]) * 10000; s = m[2] } if ((m = s.match(/^([\d.]+)천(.*)$/))) { t += parseFloat(m[1]) * 1000; s = m[2] } t += parseInt(s.replace(/[^0-9]/g, '')) || 0; return Math.round(t) };
 const digits = s => String(s || '').replace(/[^0-9]/g, '');
 const fmtPhone = p => { const d = digits(p); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : p || '' };
 const validPhone = p => /^01[0-9]{8,9}$/.test(digits(p));
@@ -704,7 +706,7 @@ R.member = id => {
       ${staff ? `<dt>가입일</dt><dd>${fmtD(m.join)}</dd><dt>앱 계정</dt><dd>${m.user_id ? '가입함' : '없음 (명단만)'}</dd>${m.memo ? `<dt>메모</dt><dd>${esc(m.memo)}</dd>` : ''}` : ''}</dl></div>
     <div class="bar">${yearSel('y', y, true)}</div>
     <div class="g3">
-      ${stat('정기동출', attCount(id, y, '', '정기동출') + '회')}${stat('번개', attCount(id, y, '', '번개') + '회')}${stat('출조', trips + '회')}
+      ${stat('정기동출', attCount(id, y, '', '정기동출') + '회')}${stat('번개·모임', attCount(id, y, '', '번개') + attCount(id, y, '', '정기모임') + '회')}${stat('출조', trips + '회')}
       ${stat('회비 납부', won(fs.paid), '', 'green')}${stat('미납', won(fs.due), '', fs.due ? 'red' : '')}${stat('조과', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
     <div class="card"><div class="ct"><h2>🔥 지금 연속 참석</h2></div>
       <div>정기동출 <b>${streak(id, '정기동출')}회</b> · 번개·정기모임 <b>${streak(id, '번개')}회</b> ${streakBadge(id)}</div></div>
@@ -949,7 +951,8 @@ R.event = id => {
   };
   acts.amt = async d => {
     const s = prompt(`${mname(d.m)} 회원이 낸 금액 합계 (원)`, paidAmt(e, d.m) || e.fee); if (s === null) return;
-    const amt = Math.max(0, parseInt(digits(s)) || 0), rows = e.pay[d.m]?.rows || [];
+    const amt = Math.max(0, parseWon(s)), rows = e.pay[d.m]?.rows || [];
+    if (amt && amt < 1000 && !confirm(`${won(amt)}이 맞나요?`)) return;
     if (!amt) {
       if (!rows.length) return;
       if (!confirm(`0원을 넣으면 ${mname(d.m)} 회원의 납부 기록이 지워집니다. 지울까요?`)) return;
@@ -1131,7 +1134,7 @@ R.catchform = id => {
   screen(c.id ? '조과 수정' : '조과 기록', '', `<form id="fm" class="card">
     ${staff ? `<label>회원 *</label><select name="mid" required><option value="">회원 선택</option>${memberOpts(c.mid)}</select>` : `<label>회원</label><div><b>${esc(mname(c.mid))}</b></div>`}
     <label>날짜</label><input name="date" type="date" value="${esc(c.date || '')}">
-    <label>어느 일정에서? (선택)</label><select name="tripId"><option value="">선택 안 함</option>${[...db.trips, ...db.events.filter(e => e.type === '정기동출' || e.id === c.tripId)].filter(x => (x.date || '') <= today() || x.id === c.tripId).sort(byDateDesc).slice(0, 60).map(t => `<option value="${t.id}" ${t.id === c.tripId ? 'selected' : ''}>${esc(t.date)} ${esc(t.name)}</option>`).join('')}</select>
+    <label>어느 일정에서? (선택)</label><select name="tripId"><option value="">선택 안 함</option>${[...db.trips, ...db.events.filter(e => e.type === '정기동출' || e.id === c.tripId)].filter(x => (x.date || '') <= today() || x.id === c.tripId).sort(byDateDesc).filter((x, i) => i < 60 || x.id === c.tripId).map(t => `<option value="${t.id}" ${t.id === c.tripId ? 'selected' : ''}>${esc(t.date)} ${esc(t.name)}</option>`).join('')}</select>
     <label>어종 *</label><input name="fish" required list="fishes" value="${esc(c.fish || '')}"><datalist id="fishes">${fishes.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
     <div class="bar" style="margin:0"><div><label>마릿수</label><input name="count" type="number" inputmode="numeric" min="0" value="${+c.count || 0}"></div>
       <div><label>최대 크기 (cm)</label><input name="size" type="number" inputmode="decimal" min="0" step="0.1" value="${+c.size || ''}"></div></div>
@@ -1142,6 +1145,7 @@ R.catchform = id => {
     ${c.id ? '<button type="button" class="wide red" data-act="del">이 기록 삭제</button>' : ''}</form>`, { back: true });
   acts.pick = () => pickFile('image/*', async f => { try { newPhoto = photo = await shrinkPhoto(f); $('#ph').innerHTML = phHtml() } catch { alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') } });
   acts.nophoto = () => { newPhoto = ''; photo = ''; $('#ph').innerHTML = '' };
+  $('#fm [name=tripId]').onchange = ev => { const x = evOf(ev.target.value); if (x?.date) $('#fm [name=date]').value = x.date };
   acts.del = async () => {
     if (!confirm('이 조과 기록을 삭제할까요?')) return;
     if (!await api(sb.from('catches').delete().eq('id', c.id), '삭제했습니다')) return;
@@ -1197,7 +1201,7 @@ R.rank = () => {
 // ───────── 채팅 (전체 채팅방 + 일정마다 참석자 채팅방, 실시간)
 // 방 이름표: 'all' = 전체 채팅방, 그 밖에는 일정 id. 일정 방에는 운영진·참석 신청자·실제 참석자만 들어감 (서버 규칙도 같음)
 const rooms = {};  // 방마다 받아 온 메시지 { msgs, all: 예전 메시지까지 다 받았나 }
-let chatSub = null, unread = 0, chatTimer = 0, chatSel = null, roomLast = {}, roomUnread = {};  // chatSel: 눌러서 [복사]·[지우기]를 펼친 말풍선
+let delTimer = 0, chatSub = null, unread = 0, chatTimer = 0, chatSel = null, roomLast = {}, roomUnread = {};  // chatSel: 눌러서 [복사]·[지우기]를 펼친 말풍선
 const roomOf = m => m.event_id || 'all';
 const curRoom = () => { const [n, a] = route(); return n === 'chat' && a ? a : null };
 const evById = id => get('events', id) || get('trips', id);
@@ -1224,6 +1228,8 @@ async function countUnread() {
   sumUnread();
 }
 // 놓친 메시지 받아 오기: 화면이 꺼지거나 앱이 뒤로 가면 실시간 연결이 끊겨, 그 사이 메시지를 실시간으로는 못 받음
+// 채팅 보내기 실패 안내: 서버 규칙에 막히면 방이 삭제됐거나 참석 신청이 취소된 것
+const chatErr = e => e?.code === '42501' ? '이 채팅방에는 글을 쓸 수 없습니다.\n채팅방이 삭제되었거나 참석 신청이 취소되었습니다.' : errMsg(e);
 const roomQ = (k, cols = '*') => { const q = sb.from('chat_messages').select(cols); return k === 'all' ? q.is('event_id', null) : q.eq('event_id', k) };
 async function catchUp(k = curRoom()) {
   const r = k && rooms[k]; if (!r || !me) return;
@@ -1235,7 +1241,12 @@ function subscribeChat() {  // 앱이 켜져 있는 동안 새 메시지를 바�
   if (chatSub) return;
   chatSub = sb.channel('slf-chat')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, p => onChat(p.new))
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => { for (const r of Object.values(rooms)) r.msgs = r.msgs.filter(m => m.id !== p.old.id); if (curRoom()) drawChat() })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => {
+      const cur = rooms[curRoom()], before = cur?.msgs.length;
+      for (const r of Object.values(rooms)) r.msgs = r.msgs.filter(m => m.id !== p.old.id);
+      if (cur && cur.msgs.length !== before) drawChat(true);  // 보고 있는 방에서 지워진 경우만 다시 그림
+      clearTimeout(delTimer); delTimer = setTimeout(() => countUnread().then(() => { if (route()[0] === 'chat' && !curRoom() && $('#roomList')) $('#roomList').innerHTML = roomRows() }).catch(() => {}), 1500);  // 목록 미리보기·배지 맞추기 (여러 개가 한꺼번에 지워져도 한 번만)
+    })
     .subscribe(s => { if (s === 'SUBSCRIBED') catchUp() });  // 다시 연결되면 끊긴 동안 온 메시지 받기
 }
 function onChat(m) {
@@ -1320,15 +1331,15 @@ async function openRoom(k) {
   acts.delmsg = async d => {
     if (!confirm('이 메시지를 지울까요?')) return;
     const r = rooms[k], m = r.msgs.find(x => x.id == d.id);
-    if (await api(sb.from('chat_messages').delete().eq('id', d.id), '지웠습니다')) { if (m?.photo_path) sb.storage.from('photos').remove([m.photo_path]); r.msgs = r.msgs.filter(x => x.id != d.id); drawChat() }
+    if (await api(sb.from('chat_messages').delete().eq('id', d.id), '지웠습니다')) { if (m?.photo_path) sb.storage.from('photos').remove([m.photo_path]); r.msgs = r.msgs.filter(x => x.id != d.id); drawChat(true) }
   };
   // 사진은 고르면 바로 보냄 (입력 중인 글은 그대로 둠)
   acts.cphoto = () => pickFile('image/*', async f => {
     let img; try { img = await shrinkPhoto(f) } catch { return alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') }
     const path = `${me.id}/chat-${crypto.randomUUID()}.jpg`;
     if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), PHOTO_OPT))) return;
-    const data = await api(sb.from('chat_messages').insert({ member_id: me.id, body: '', photo_path: path, event_id: ev }).select().single());
-    if (!data) { sb.storage.from('photos').remove([path]); return }
+    busy(true); const { data, error } = await sb.from('chat_messages').insert({ member_id: me.id, body: '', photo_path: path, event_id: ev }).select().single(); busy(false);
+    if (error) { sb.storage.from('photos').remove([path]); alert(chatErr(error)); if (error.code === '42501') refresh(); return }
     onChat(data);
     sb.functions.invoke('slf-admin', { body: { action: 'chat', id: data.id } });
   });
@@ -1339,7 +1350,7 @@ async function openRoom(k) {
     e.preventDefault(); const inp = $('#chatIn'), body = inp.value.trim(); if (!body) return;
     inp.value = ''; grow(); inp.blur();  // 보내면 자판을 내림
     const { data, error } = await sb.from('chat_messages').insert({ member_id: me.id, body, event_id: ev }).select().single();
-    if (error) { inp.value = body; grow(); return alert(errMsg(error)) }
+    if (error) { inp.value = body; grow(); alert(chatErr(error)); if (error.code === '42501') refresh(); return }
     onChat(data);
     sb.functions.invoke('slf-admin', { body: { action: 'chat', id: data.id } });  // 알림은 실패해도 대화는 계속
   };
@@ -1650,7 +1661,7 @@ R.backup = () => {
       const tables = ['members', 'events', 'attendance', 'payments', 'ledger', 'catches', 'notices', 'rewards', 'settings', 'posts', 'audit_log', 'chat_messages'];  // 채팅은 백업만 (되살리기는 본인 글만 쓸 수 있어 제외)
       const data = Object.fromEntries(await Promise.all(tables.map(async t => [t, await fetchAll(t)])));
       busy(false);
-      shareFile(`SLF서버백업_${d}.json`, JSON.stringify({ format: 'slf-server-1', exported: new Date().toISOString(), ...data }));
+      if (!await shareFile(`SLF서버백업_${d}.json`, JSON.stringify({ format: 'slf-server-1', exported: new Date().toISOString(), ...data }))) return;
       // 마지막 백업 날짜를 남겨 30일 넘으면 홈에서 알려 줌
       sb.from('settings').upsert({ key: 'last_backup', value: d, updated_at: new Date().toISOString() }).then(({ error }) => { if (!error) db.settings.last_backup = d });
     } catch (e) { busy(false); alert(errMsg(e)) }
@@ -1930,7 +1941,7 @@ async function onResume() {
   if (String(new Date().getFullYear()) !== THIS_YEAR && !keep) return location.reload();  // 해가 바뀌면 처음부터 (올해 기준 집계)
   checkVersion();
   countUnread().catch(() => {});
-  if (chatSub && chatSub.state !== 'joined') { sb.removeChannel(chatSub); chatSub = null; subscribeChat() }  // 오래 꺼져 있다 끊긴 실시간 채팅 다시 연결
+  if (chatSub && chatSub.state !== 'joined') { const old = chatSub; chatSub = null; sb.removeChannel(old).catch(() => {}).finally(subscribeChat) }  // 오래 꺼져 있다 끊긴 실시간 채팅 다시 연결
   if (curRoom()) catchUp().catch(() => {});
   const ok = await quietReload();
   if (!ok) return toast('인터넷 연결을 확인해 주세요. 연결되면 더보기 → 새로고침');
