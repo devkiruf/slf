@@ -249,11 +249,11 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 26, APP_NAME = '4.1';
+const APP_VERSION = 28, APP_NAME = '4.3';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
-  try { const v = await (await fetch(CFG.pageUrl + 'version.json?t=' + Date.now())).json(); if (v.version > APP_VERSION) { newVersion = v; if (!/form$/.test(route()[0])) rerender() } } catch {}
+  try { const v = await (await fetch(CFG.pageUrl + 'version.json?t=' + Date.now())).json(); if (v.version > APP_VERSION) { const first = !newVersion; newVersion = v; if (first && !keepScreen()) rerender() } } catch {}
 }
 // 새 버전 알림: 모임장·부방장이 새 버전 앱을 처음 열 때, GitHub에 같은 번호의 version.json이 올라가 있으면 전원에게 한 번 알림
 async function announceVersion() {
@@ -523,7 +523,7 @@ R.login = () => {
     const { error } = await sb.auth.signInWithPassword({ email: phoneEmail(v.phone), password: v.pw });
     busy(false);
     if (error) return alert(/Invalid login/i.test(error.message) ? '휴대폰 번호 또는 비밀번호가 맞지 않습니다.\n비밀번호를 잊으셨으면 모임장·부방장에게 초기화를 부탁하세요.' : errMsg(error));
-    boot();
+    await boot();
   };
 };
 R.signup = () => {
@@ -544,7 +544,7 @@ R.signup = () => {
     busy(false);
     if (error) return alert(/registered|exists/i.test(error.message) ? '이미 가입된 번호입니다. 로그인해 주세요.' : errMsg(error));
     if (!data.session) return alert('가입 신청은 되었지만 자동 로그인이 안 됐습니다. 로그인해 주세요.');
-    location.hash = '#/'; boot();
+    location.hash = '#/'; await boot();
   };
 };
 R.waiting = () => {
@@ -569,9 +569,11 @@ async function checkApproved() {
 }
 async function logout() {
   if (!confirm('로그아웃할까요?')) return;
-  await unregisterPush();
+  busy(true);
+  try { await unregisterPush() } catch {}  // 인터넷이 없어도 로그아웃은 진행
+  busy(false);
   if (chatSub) { sb.removeChannel(chatSub); chatSub = null } clearInterval(chatTimer); for (const k in rooms) delete rooms[k]; roomLast = {}; roomUnread = {}; unread = 0; showBadge();
-  await sb.auth.signOut(); me = null; db = blank(); location.hash = '#/'; boot();
+  await sb.auth.signOut({ scope: 'local' }); me = null;  // local: 서버 응답 없이 이 폰에서 바로 지움 db = blank(); location.hash = '#/'; boot();
 }
 
 // ───────── 홈
@@ -719,13 +721,19 @@ R.member = id => {
     <div class="card"><div class="ct"><h2>📅 참석 기록</h2><small>${attended.length}회</small></div>
       <div class="rows">${attended.map(e => `<div class="r" data-go="#/event/${e.id}"><div class="grow">${typeChip(e.type)}<b>${esc(e.name)}</b><div class="sub">${fmtD(e.date)}</div></div><span class="chev">›</span></div>`).join('') || empty('참석 기록이 없습니다')}</div></div>
     ${staff && m.user_id && !self ? '<button class="wide outline" data-act="pw">🔑 비밀번호 초기화</button>' : ''}
-    ${staff && !self ? '<button class="wide red" data-act="del">회원 삭제</button>' : ''}`,
+    ${staff && !self ? '<button class="wide red" data-act="del">탈퇴 처리</button>' : ''}`,
     { back: location.hash !== '#/fees', action: staff ? ['수정', '#/memberform/' + id] : self ? ['내 정보', '#/profile'] : null });  // 회원의 '내 기록' 탭은 첫 화면이라 뒤로 없음
   $('#y').onchange = e => { s.y = e.target.value; rerender() };
   acts.pw = () => resetPw(m);
   acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
   acts.unaward = d => del(sb.from('rewards').delete().eq('id', d.id), '이 증정 기록을 취소할까요?\n배지 개수가 하나 줄고, 연속 참석을 다시 그 전부터 셉니다.', 'stay');
-  acts.del = () => del(sb.from('members').delete().eq('id', id), `${m.name} 회원을 삭제할까요?\n참석·회비·조과 기록이 있으면 삭제되지 않습니다.\n그만둔 회원은 "수정"에서 활동을 끄세요(휴면).`);
+  acts.del = async () => {
+    if (!confirm(`${m.name} 회원을 탈퇴 처리할까요?\n\n· 앱 계정이 지워져, 다시 쓰려면 새로 가입하고 승인을 받아야 합니다.\n· 참석·회비·조과 기록은 남고 명단에서는 휴면으로 바뀝니다.\n· 기록이 하나도 없으면 명단에서 지웁니다.`)) return;
+    const r = await adminCall({ action: 'withdraw', member_id: id }); if (!r) return;
+    toast(r.removed ? '탈퇴 처리하고 명단에서 지웠습니다' : '탈퇴 처리했습니다 (기록은 남기고 휴면)');
+    busy(true); try { await reload() } catch {} finally { busy(false) }
+    history.back();
+  };
 };
 
 R.memberform = id => {
@@ -846,6 +854,7 @@ R.eventform = id => {
     if (noPlace(v.kind)) v.place = '';
     // 회비를 바꾸면 이미 낸 사람의 납부 상태(완납·일부 납부)가 달라지므로 한 번 확인
     const paidN = Object.keys(e.pay || {}).length;
+    if (e.id && v.kind === '출조' && !e.apply && (paidN || attN(e))) return alert(`이 일정에는 실제 참석 ${attN(e)}명${paidN ? `, 회비 납부 ${paidN}명` : ''} 기록이 있어 출조로 바꿀 수 없습니다.\n(출조에는 참석 체크·회비 화면이 없어 기록이 보이지 않게 됩니다)`);
     if (e.id && paidN && v.fee !== (+e.fee || 0) && !confirm(`회비를 ${won(e.fee)}에서 ${won(v.fee)}으로 바꿉니다.\n이미 납부한 ${paidN}명의 납부 상태(완납·일부 납부)가 새 금액 기준으로 바뀝니다. 바꿀까요?`)) return;
     let oldPath = null;
     if (newPhoto) {
@@ -911,7 +920,7 @@ R.event = id => {
     <div class="card"><div class="ct"><h2>🙋 참석 신청</h2><small>${yes.length}명</small></div><div class="sub" style="font-size:.95rem">${names(yes) || '아직 없습니다'}</div></div>
     ${staff ? `${e.fee ? `<div class="g3">${stat('받을 회비', won(e.fee * n))}${stat('납부', won(paidOf(e)), '', 'green')}${stat(`미납 ${dn}명`, won(due), '', due ? 'red' : '')}</div>` : ''}
       <button class="wide" data-go="#/attend/${id}">✔ 실제 참석 체크 (${n}명)</button>
-      ${e.fee ? `<div class="card"><div class="ct"><h2>💰 회비 납부</h2><small>눌러서 납부/취소</small></div>
+      ${e.fee || Object.keys(e.pay).length ? `<div class="card"><div class="ct"><h2>💰 회비 납부</h2><small>눌러서 납부/취소</small></div>
         <div class="rows">${ids.map(mid => {
           const p = e.pay[mid], o = owed(e, mid), done = p && !o;
           return `<div class="r"><div class="grow"><b>${esc(mname(mid))}</b> ${payState(e, mid)}<div class="sub">${p ? `${won(p.amt)} 납부 · ${fmtD(p.date)}${o ? ` · <span class="red">${won(o)} 남음</span>` : ''}` : `<span class="red">미납 ${won(o)}</span>`}</div></div>
@@ -1291,11 +1300,12 @@ async function openRoom(k) {
     busy(true);
     try {
       const { data: ph } = await sb.from('chat_messages').select('photo_path').eq('event_id', ev).not('photo_path', 'is', null);
-      if (!await api(sb.from('events').update({ chat_closed: true }).eq('id', ev))) return;
-      if (!await api(sb.from('chat_messages').delete().eq('event_id', ev), '채팅방을 삭제했습니다')) return;
+      if (!await api(sb.from('chat_messages').delete().eq('event_id', ev))) return;
       if (ph?.length) sb.storage.from('photos').remove(ph.map(x => x.photo_path));
       delete rooms[k]; delete roomLast[k]; roomUnread[k] = 0; sumUnread();
-      await reload(); location.replace('#/chat');
+      if (!await api(sb.from('events').update({ chat_closed: true }).eq('id', ev), '채팅방을 삭제했습니다')) return drawChat();
+      try { await reload() } catch {}
+      location.replace('#/chat');
     } finally { busy(false) }
   };
   acts.older = async () => {
@@ -1680,7 +1690,9 @@ async function restoreServer(d, log) {
     }
   };
   for (const [table, key] of ORDER) {
-    const rows = Array.isArray(d[table]) ? d[table] : [];
+    let rows = Array.isArray(d[table]) ? d[table] : [];
+    if (table === 'posts') { const n = rows.length; rows = rows.filter(r => r.member_id === me.id); if (n > rows.length) log(`게시글 ${n - rows.length}건은 쓴 사람만 되살릴 수 있어 건너뜀`) }
+    if (table === 'settings') rows = rows.filter(r => !['notified_version', 'last_backup'].includes(r.key));  // 새 버전 알림이 다시 나가지 않게
     if (!rows.length) continue;
     let err = await up(table, rows, key);
     // 계정 연결(user_id)이 지금 서버와 다르거나 계정이 없어졌으면, 연결은 지금 상태로 두고 나머지만 되살림
@@ -1779,7 +1791,7 @@ async function registerPush() {
   try {
     if (registerPush.done) return Push.register();  // 다시 로그인한 경우: 리스너는 한 번만
     registerPush.done = true;
-    Push.addListener('registration', async t => { pushToken = t.value; await sb.from('push_tokens').upsert({ token: t.value, member_id: me.id, updated_at: new Date().toISOString() }) });
+    Push.addListener('registration', async t => { pushToken = t.value; const { error } = await sb.rpc('save_push_token', { t: t.value }); if (error) console.warn('push token', error) });
     Push.addListener('pushNotificationActionPerformed', a => go(a.notification?.data?.route || '#/notices'));
     let p = await Push.checkPermissions();
     if (p.receive.startsWith('prompt')) p = await Push.requestPermissions();  // 'prompt-with-rationale' = 한 번 거절한 상태, 다시 물어봄
@@ -1895,7 +1907,8 @@ function rerender() { const y = scrollY, [name, arg] = route(); R[name](arg); sc
 async function render() {
   const [name, arg] = route(), tab = TAB[name] || name;
   document.querySelectorAll('#tabs a').forEach(a => { a.classList.toggle('on', a.dataset.tab === tab); a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
-  if (me?.status === 'approved' && ROOT.includes(name) && Date.now() - loadedAt > 60000) { try { await reload() } catch {} }  // 1분 지나면 최신으로
+  const h = location.hash;
+  if (me?.status === 'approved' && ROOT.includes(name) && Date.now() - loadedAt > 60000) { try { await reload() } catch {} if (location.hash !== h) return }  // 1분 지나면 최신으로 (받는 사이 다른 화면으로 갔으면 그쪽에 맡김)
   const bg = PAGEBG[tab]; bg ? document.body.dataset.bg = bg : delete document.body.dataset.bg;
   R[name](arg); scrollTo(0, 0);
   $('#title').focus({ preventScroll: true });
@@ -1904,6 +1917,8 @@ async function render() {
 // 입력 화면(글쓰기·조과 기록 등)은 다시 그리지 않음: 사진 고르기 창에서 돌아올 때 적던 내용과 고른 사진이 지워지지 않게
 // 채팅 화면도 다시 그리지 않음: 쓰던 메시지가 지워지지 않게 새 메시지만 받음
 // 폰이 막 깨어난 직후엔 인터넷이 아직 안 붙어 있을 수 있어, 실패하면 2초 간격으로 몇 번 더 해 보고 그래도 안 되면 창 대신 짧은 안내만
+// 다시 그리면 안 되는 화면: 입력 화면, 채팅방, 입력칸이 있는 화면(입금 계좌·내 정보 등), 기록 옮기기, 처리 중
+const keepScreen = () => /form$/.test(route()[0]) || !!curRoom() || route()[0] === 'import' || busyN > 0 || !!document.querySelector('#app form:not(#chatForm)');
 async function quietReload() {
   for (let i = 0; i < 3; i++) { try { await reload(); return true } catch { await new Promise(r => setTimeout(r, 2000)) } }
   return false;
@@ -1911,7 +1926,7 @@ async function quietReload() {
 async function onResume() {
   if (me && me.status === 'pending') return checkApproved();
   if (me?.status !== 'approved') return;
-  const name = route()[0], keep = /form$/.test(name) || !!curRoom();
+  const name = route()[0], keep = keepScreen();
   if (String(new Date().getFullYear()) !== THIS_YEAR && !keep) return location.reload();  // 해가 바뀌면 처음부터 (올해 기준 집계)
   checkVersion();
   countUnread().catch(() => {});
@@ -1930,7 +1945,13 @@ async function boot() {
   if (session) {
     const { data, error } = await sb.from('members').select('*').eq('user_id', session.user.id).maybeSingle();
     if (error) { screen('연결 오류', '', `<div class="card center"><p>${esc(errMsg(error))}</p><button class="wide" data-act="retry">다시 시도</button></div>`, { notabs: true }); acts.retry = boot; return }
-    me = data || { status: 'pending', name: '' };
+    if (!data) {  // 명단에서 지워진(탈퇴) 계정: 남은 계정을 정리하고 다시 가입하게
+      try { await sb.functions.invoke('slf-admin', { body: { action: 'orphan_cleanup' } }) } catch {}
+      await sb.auth.signOut({ scope: 'local' });
+      alert('탈퇴 처리된 계정입니다.\n다시 쓰시려면 [가입 신청]으로 새로 가입해 주세요.');
+      location.hash = '#/'; return render();
+    }
+    me = data;
     if (me.status === 'approved') {
       try { await reload() } catch (e) { screen('연결 오류', '', `<div class="card center"><p>${esc(errMsg(e))}</p><button class="wide" data-act="retry">다시 시도</button></div>`, { notabs: true }); acts.retry = boot; return }
       $('#feeTab').textContent = isStaff() ? '회비' : '내 기록';
