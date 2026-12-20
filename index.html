@@ -116,6 +116,11 @@ nav.tabs a.on::before{content:"";position:absolute;top:-1px;left:22%;right:22%;h
 .toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,46,82,.97);border:1px solid rgba(53,181,217,.45);color:#f4f8ff;padding:10px 20px;border-radius:22px;font-size:.9rem;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30;max-width:80%;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .toast.show{opacity:1}
 #busy{position:fixed;inset:0;background:rgba(4,13,26,.72);display:none;align-items:center;justify-content:center;z-index:35;color:#f4f8ff;font-weight:700;text-shadow:0 1px 4px #000}
+#sheet{position:fixed;inset:0;z-index:35;background:rgba(2,8,16,.6);display:flex;align-items:flex-end;justify-content:center}#sheet[hidden]{display:none}
+#sheet .box{width:100%;max-width:520px;background:#0e223e;border:1px solid rgba(53,181,217,.3);border-bottom:0;border-radius:22px 22px 0 0;padding:26px 18px calc(18px + env(safe-area-inset-bottom));text-align:center;overscroll-behavior:contain;max-height:85dvh;overflow-y:auto}#sheet .box:focus{outline:none}
+#sheet .avatar{width:84px;height:84px;font-size:2.2rem;margin:0 auto 10px}#sheet h2{margin:0 0 6px;font-size:1.35rem}
+#sheet .btns{display:flex;gap:10px;margin-top:18px}#sheet .btns>*{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;font-weight:800;text-decoration:none;font-size:1rem}
+.msg button.who{background:none;border:0;min-height:30px;padding:2px 6px;color:var(--muted);font-size:.8rem;font-weight:700;text-decoration:underline dotted;text-underline-offset:3px}
 #viewer{position:fixed;inset:0;background:rgba(2,8,16,.95);display:none;align-items:center;justify-content:center;z-index:40}#viewer img{max-width:100%;max-height:100%}
 
 /* ───── 채팅 · 게시판 */
@@ -232,6 +237,7 @@ body.auth #pagebg{display:none}
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="busy">처리 중…</div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="회원 프로필" hidden><div class="box" tabindex="-1"></div></div>
 <div id="viewer" role="dialog" aria-modal="true" aria-label="조과 사진 크게 보기 (누르면 닫힘)" tabindex="-1"><img alt="조과 사진"></div>
 <input id="filepick" type="file" hidden>
 <script src="config.js"></script>
@@ -249,7 +255,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 29, APP_NAME = '4.4';
+const APP_VERSION = 30, APP_NAME = '4.5';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -651,12 +657,10 @@ R.members = () => {
     const q = s.q.toLowerCase();
     const ms = db.members.filter(m => (m.name + (m.phone || '')).toLowerCase().includes(q) && (!s.f || (s.f === 'Y') === m.active)).sort(byName);
     return `<div class="ct"><small>${ms.length}명</small></div><div class="rows">${ms.map(m => {
-      const link = staff || m.id === me.id ? `data-go="${m.id === me.id && !staff ? '#/me' : '#/member/' + m.id}"` : '';
-      const tel = digits(m.phone);
-      return `<div class="r" ${link}><div class="avatar">${esc(m.name.slice(0, 1))}</div>
+      return `<div class="r" data-act="prof" data-id="${m.id}"><div class="avatar">${esc(m.name.slice(0, 1))}</div>
         <div class="grow"><b>${esc(m.name)}</b> ${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${staff && !m.user_id ? chip('앱 미가입', 'c-gray') : ''}${streakBadge(m.id)}${badgeChip(m.id)}
           <div class="sub">${m.phone ? esc(fmtPhone(m.phone)) : staff ? '연락처 없음' : '연락처 비공개'}</div></div>
-        ${tel && !staff && m.id !== me.id ? `<a class="chip c-green" style="text-decoration:none;font-size:.85rem;padding:8px 12px" href="tel:${tel}">📞</a>` : link ? '<span class="chev">›</span>' : ''}</div>`;
+        <span class="chev">›</span></div>`;
     }).join('') || empty('회원이 없습니다')}</div>`;
   };
   screen('회원', `활동 ${db.members.filter(m => m.active).length}명 · 전체 ${db.members.length}명`, `
@@ -1202,12 +1206,14 @@ R.rank = () => {
 // 방 이름표: 'all' = 전체 채팅방, 그 밖에는 일정 id. 일정 방에는 운영진·참석 신청자·실제 참석자만 들어감 (서버 규칙도 같음)
 const rooms = {};  // 방마다 받아 온 메시지 { msgs, all: 예전 메시지까지 다 받았나 }
 let delTimer = 0, chatSub = null, unread = 0, chatTimer = 0, chatSel = null, roomLast = {}, roomUnread = {};  // chatSel: 눌러서 [복사]·[지우기]를 펼친 말풍선
-const roomOf = m => m.event_id || 'all';
+// 1:1 채팅방 이름표는 'dm:상대 회원 id' (메시지는 dm_messages 표에 따로: 두 사람만 볼 수 있음)
+const isDm = k => String(k).startsWith('dm:');
+const roomOf = m => m.to_id ? 'dm:' + (m.member_id === me.id ? m.to_id : m.member_id) : m.event_id || 'all';
 const curRoom = () => { const [n, a] = route(); return n === 'chat' && a ? a : null };
 const evById = id => get('events', id) || get('trips', id);
 const evLink = e => (e.apply ? '#/trip/' : '#/event/') + e.id;
-const roomName = k => { if (k === 'all') return '전체 채팅방'; const e = evById(k); return e ? `${fmtS(e.date)} ${e.name}` : '지난 일정 채팅방' };
-const inRoom = k => { if (k === 'all') return true; const e = evById(k); return !!e && !e.chatClosed && (isStaff() || e.rsvp?.[me.id] === 'Y' || e.att?.[me.id] === 'Y') };
+const roomName = k => { if (k === 'all') return '전체 채팅방'; if (isDm(k)) return mname(k.slice(3)); const e = evById(k); return e ? `${fmtS(e.date)} ${e.name}` : '지난 일정 채팅방' };
+const inRoom = k => { if (k === 'all') return true; if (isDm(k)) return k.slice(3) !== me.id && !!get('members', k.slice(3)); const e = evById(k); return !!e && !e.chatClosed && (isStaff() || e.rsvp?.[me.id] === 'Y' || e.att?.[me.id] === 'Y') };
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return localDay(d) };
 const myRooms = () => [...db.events, ...db.trips].filter(e => inRoom(e.id));
 const readKey = k => k === 'all' ? 'slf-chat-read' : 'slf-chat-read:' + k;
@@ -1219,7 +1225,8 @@ function showBadge() { const b = $('#chatBadge'); if (!b) return; b.hidden = !un
 async function countUnread() {
   const cols = 'id,event_id,member_id,body,photo_path,created_at';
   const res = await Promise.all([sb.from('chat_messages').select(cols).is('event_id', null).order('id', { ascending: false }).limit(100),
-    sb.from('chat_messages').select(cols).not('event_id', 'is', null).order('id', { ascending: false }).limit(500)]);
+    sb.from('chat_messages').select(cols).not('event_id', 'is', null).order('id', { ascending: false }).limit(500),
+    sb.from('dm_messages').select('id,member_id,to_id,body,photo_path,created_at').order('id', { ascending: false }).limit(300)]);
   roomLast = {}; roomUnread = {};
   for (const r of res) for (const m of r.data || []) {
     const k = roomOf(m); roomLast[k] ||= m;
@@ -1230,7 +1237,10 @@ async function countUnread() {
 // 놓친 메시지 받아 오기: 화면이 꺼지거나 앱이 뒤로 가면 실시간 연결이 끊겨, 그 사이 메시지를 실시간으로는 못 받음
 // 채팅 보내기 실패 안내: 서버 규칙에 막히면 방이 삭제됐거나 참석 신청이 취소된 것
 const chatErr = e => e?.code === '42501' ? '이 채팅방에는 글을 쓸 수 없습니다.\n채팅방이 삭제되었거나 참석 신청이 취소되었습니다.' : errMsg(e);
-const roomQ = (k, cols = '*') => { const q = sb.from('chat_messages').select(cols); return k === 'all' ? q.is('event_id', null) : q.eq('event_id', k) };
+const roomQ = (k, cols = '*') => {
+  if (isDm(k)) { const o = k.slice(3); return sb.from('dm_messages').select(cols).or(`and(member_id.eq.${me.id},to_id.eq.${o}),and(member_id.eq.${o},to_id.eq.${me.id})`) }
+  const q = sb.from('chat_messages').select(cols); return k === 'all' ? q.is('event_id', null) : q.eq('event_id', k);
+};
 async function catchUp(k = curRoom()) {
   const r = k && rooms[k]; if (!r || !me) return;
   const last = r.msgs.reduce((m, x) => Math.max(m, +x.id), 0);
@@ -1241,13 +1251,17 @@ function subscribeChat() {  // 앱이 켜져 있는 동안 새 메시지를 바�
   if (chatSub) return;
   chatSub = sb.channel('slf-chat')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, p => onChat(p.new))
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => {
-      const cur = rooms[curRoom()], before = cur?.msgs.length;
-      for (const r of Object.values(rooms)) r.msgs = r.msgs.filter(m => m.id !== p.old.id);
-      if (cur && cur.msgs.length !== before) drawChat(true);  // 보고 있는 방에서 지워진 경우만 다시 그림
-      clearTimeout(delTimer); delTimer = setTimeout(() => countUnread().then(() => { if (route()[0] === 'chat' && !curRoom() && $('#roomList')) $('#roomList').innerHTML = roomRows() }).catch(() => {}), 1500);  // 목록 미리보기·배지 맞추기 (여러 개가 한꺼번에 지워져도 한 번만)
-    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, p => onDel(p.old.id, false))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'dm_messages' }, p => onChat(p.new))
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'dm_messages' }, p => onDel(p.old.id, true))
     .subscribe(s => { if (s === 'SUBSCRIBED') catchUp() });  // 다시 연결되면 끊긴 동안 온 메시지 받기
+}
+// 지워진 메시지 빼기 (단체방과 1:1은 표가 달라 번호가 겹칠 수 있으니 같은 종류 방에서만)
+function onDel(id, dm) {
+  const cur = rooms[curRoom()], before = cur?.msgs.length;
+  for (const [k, r] of Object.entries(rooms)) if (isDm(k) === dm) r.msgs = r.msgs.filter(m => m.id !== id);
+  if (cur && cur.msgs.length !== before) drawChat(true);  // 보고 있는 방에서 지워진 경우만 다시 그림
+  clearTimeout(delTimer); delTimer = setTimeout(() => countUnread().then(() => { if (route()[0] === 'chat' && !curRoom() && $('#roomList')) $('#roomList').innerHTML = roomRows() }).catch(() => {}), 1500);  // 목록 미리보기·배지 맞추기 (여러 개가 한꺼번에 지워져도 한 번만)
 }
 function onChat(m) {
   const k = roomOf(m), r = rooms[k];
@@ -1265,10 +1279,10 @@ function drawChat(newOne) {
   let day = '';
   el.innerHTML = (r.all ? '' : '<button class="sm gray" style="align-self:center" data-act="older">이전 메시지 더 보기</button>') + (r.msgs.map(m => {
     const mine = m.member_id === me.id, d = localDay(m.created_at), sep = d !== day ? `<div class="day">${fmtD(d)}</div>` : ''; day = d;
-    const canDel = mine || isStaff();
-    if (m.photo_path) { const u = esc(photoUrl(m.photo_path)); return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
+    const canDel = mine || isStaff() && !isDm(k);  // 1:1 대화는 운영진도 남의 글을 못 지움
+    if (m.photo_path) { const u = esc(photoUrl(m.photo_path)); return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<button class="who" data-act="prof" data-id="${m.member_id}" aria-label="${esc(mname(m.member_id))}님 프로필 보기">${esc(mname(m.member_id))}</button>`}
       <img class="cimg" src="${u}" loading="lazy" data-act="view" data-src="${u}" alt="${esc(mname(m.member_id))}님이 보낸 사진">${canDel ? `<button class="sm gray" style="min-height:0;padding:2px 10px;margin-top:4px" data-act="delmsg" data-id="${m.id}" aria-label="이 사진 지우기">지우기</button>` : ''}<time>${hm(m.created_at)}</time></div>` }
-    return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<span class="who">${esc(mname(m.member_id))}</span>`}
+    return `${sep}<div class="msg ${mine ? 'me' : ''}">${mine ? '' : `<button class="who" data-act="prof" data-id="${m.member_id}" aria-label="${esc(mname(m.member_id))}님 프로필 보기">${esc(mname(m.member_id))}</button>`}
       <button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="msel" data-id="${m.id}" aria-expanded="${chatSel == m.id}" aria-label="${esc(m.body)} (눌러서 복사${canDel ? '·지우기' : ''})">${esc(m.body)}</button>
       ${chatSel == m.id ? `<div style="display:flex;gap:6px;margin-top:4px"><button class="sm gray" data-act="mcopy" data-id="${m.id}">📋 복사</button>${canDel ? `<button class="sm red" data-act="delmsg" data-id="${m.id}">🗑 지우기</button>` : ''}</div>` : ''}<time>${hm(m.created_at)}</time></div>`;
   }).join('') || empty('첫 메시지를 남겨 보세요'));
@@ -1277,34 +1291,40 @@ function drawChat(newOne) {
 // 채팅방 목록 (카톡처럼: 전체 채팅방은 맨 위, 나머지는 최근 대화 순, 대화 없는 방은 일정 날짜 순, 지난 방은 아래에 따로)
 const roomTime = iso => !iso ? '' : localDay(iso) === today() ? hm(iso) : localDay(iso) === daysAgo(1) ? '어제' : fmtS(localDay(iso));
 function roomRow(k) {
-  const e = k === 'all' ? null : evById(k), m = roomLast[k], n = roomUnread[k] || 0;
-  const preview = m ? `${m.member_id === me.id ? '나' : esc(mname(m.member_id))}: ${m.photo_path ? '📷 사진' : esc(m.body)}` : '아직 대화가 없습니다';
-  return `<div class="r" data-go="#/chat/${k}"><div class="avatar" style="background:${e ? typeColor(e.type || '출조') : 'linear-gradient(135deg,#35b5d9,#14628a)'};font-size:.78rem;color:#041322">${e ? typeShort(e.type || '출조') : '전체'}</div>
+  const dm = isDm(k), e = k === 'all' || dm ? null : evById(k), m = roomLast[k], n = roomUnread[k] || 0;
+  const preview = m ? `${m.member_id === me.id ? '나: ' : dm ? '' : esc(mname(m.member_id)) + ': '}${m.photo_path ? '📷 사진' : esc(m.body)}` : '아직 대화가 없습니다';
+  return `<div class="r" data-go="#/chat/${k}">${dm ? `<div class="avatar">${esc(roomName(k).slice(0, 1))}</div>` : `<div class="avatar" style="background:${e ? typeColor(e.type || '출조') : 'linear-gradient(135deg,#35b5d9,#14628a)'};font-size:.78rem;color:#041322">${e ? typeShort(e.type || '출조') : '전체'}</div>`}
     <div class="grow" style="min-width:0"><b class="one">${esc(roomName(k))}</b><div class="sub one">${preview}</div></div>
     <div class="right" style="flex:none"><small>${roomTime(m?.created_at)}</small>${n ? `<span class="cnt">${n > 99 ? '99+' : n}</span>` : ''}</div></div>`;
 }
 function roomRows() {
   const evs = myRooms(), t = k => roomLast[k]?.created_at || '';
   // 다가오는 일정 방 + 대화가 있는 지난 일정 방 (대화 없는 지난 방은 목록이 길어지지 않게 뺌)
-  const list = evs.filter(e => (e.date || '') >= today() || roomLast[e.id]).sort((a, b) => t(b.id).localeCompare(t(a.id)) || byDate(a, b));
-  return `<div class="rows">${roomRow('all')}${list.map(e => roomRow(e.id)).join('')}</div>
-    ${list.length ? '' : `<p class="sub" style="margin:12px 4px 0">일정에 참석 신청하면 그 일정 채팅방이 여기에 생깁니다.</p>`}`;
+  // 1:1 방은 대화가 있는 것만, 일정 방과 섞어서 최근 대화 순
+  const list = [...evs.filter(e => (e.date || '') >= today() || roomLast[e.id]).map(e => e.id), ...Object.keys(roomLast).filter(k => isDm(k) && inRoom(k))]
+    .sort((a, b) => t(b).localeCompare(t(a)) || (evById(a) && evById(b) ? byDate(evById(a), evById(b)) : 0));
+  return `<div class="rows">${roomRow('all')}${list.map(roomRow).join('')}</div>
+    ${list.length ? '' : `<p class="sub" style="margin:12px 4px 0">일정에 참석 신청하면 그 일정 채팅방이 여기에 생깁니다.<br>1:1 채팅은 채팅방에서 이름을 누르거나, 더보기 → 회원 명단에서 시작하세요.</p>`}`;
 }
 R.chat = k => k ? openRoom(k) : chatList();
 function chatList() {
-  screen('채팅', '전체 채팅방 · 내 일정 채팅방', `<div class="card" id="roomList">${roomRows()}</div>`);
+  screen('채팅', '전체 · 내 일정 · 1:1 채팅방', `<div class="card" id="roomList">${roomRows()}</div>`);
   countUnread().then(() => { if (route()[0] === 'chat' && !curRoom() && $('#roomList')) $('#roomList').innerHTML = roomRows() }).catch(() => {});
 }
 async function openRoom(k) {
-  const e = k === 'all' ? null : evById(k);
-  if (k !== 'all' && !e) return screen('채팅', '', `<div class="card">${empty('없어진 일정의 채팅방입니다')}</div>`, { back: true });
+  const dm = isDm(k), to = dm ? k.slice(3) : null, e = k === 'all' || dm ? null : evById(k);
+  if (dm && !inRoom(k)) return screen('1:1 채팅', '', `<div class="card">${empty(to === me.id ? '나와의 채팅은 없습니다' : '명단에 없는 회원입니다')}</div>`, { back: true });
+  if (k !== 'all' && !dm && !e) return screen('채팅', '', `<div class="card">${empty('없어진 일정의 채팅방입니다')}</div>`, { back: true });
   if (e?.chatClosed) return screen(roomName(k), '참석자 채팅방', `<div class="card">${empty('모임장·부방장이 삭제한 채팅방입니다')}</div>`, { back: true });
-  if (!inRoom(k)) return screen(roomName(k), '참석자 채팅방', `<div class="card center"><p>이 일정에 <b>참석 신청</b>을 하면<br>채팅방에 들어갈 수 있습니다.</p><button class="wide" data-go="${evLink(e)}">일정 보러 가기</button></div>`, { back: true });
-  screen(roomName(k), e ? `참석 신청 ${rsvpN(e)}명 · 운영진` : '가입한 회원 전원', `
+  if (!dm && !inRoom(k)) return screen(roomName(k), '참석자 채팅방', `<div class="card center"><p>이 일정에 <b>참석 신청</b>을 하면<br>채팅방에 들어갈 수 있습니다.</p><button class="wide" data-go="${evLink(e)}">일정 보러 가기</button></div>`, { back: true });
+  screen(roomName(k), dm ? '1:1 채팅 · 두 사람만 볼 수 있어요' : e ? `참석 신청 ${rsvpN(e)}명 · 운영진` : '가입한 회원 전원', `
     ${e ? `<div style="display:flex;gap:8px;justify-content:center;margin:0 0 8px"><button class="sm gray" data-go="${evLink(e)}">📅 일정 보기</button>${isStaff() ? '<button class="sm red" data-act="delroom">🗑 채팅방 삭제</button>' : ''}</div>` : ''}
     <div id="chatList" class="chat"><p class="empty">불러오는 중…</p></div>
     <form class="dock chatbar" id="chatForm"><button type="button" class="gray" data-act="cphoto" aria-label="사진 보내기">📷</button><textarea id="chatIn" rows="1" maxlength="2000" placeholder="메시지를 입력하세요" aria-label="메시지" enterkeyhint="enter"></textarea><button class="green">보내기</button></form>`, { back: true, dock: true });
-  const ev = k === 'all' ? null : k;
+  const ev = e ? k : null;
+  // 보낼 줄: 단체방은 chat_messages(일정 id), 1:1은 dm_messages(받는 사람). 알림도 따로
+  const tbl = dm ? 'dm_messages' : 'chat_messages', row = x => dm ? { member_id: me.id, to_id: to, ...x } : { member_id: me.id, event_id: ev, ...x };
+  const notify = id => sb.functions.invoke('slf-admin', { body: { action: dm ? 'dm' : 'chat', id } });  // 알림은 실패해도 대화는 계속
   // 모임장·부방장: 일정 채팅방 삭제 (대화·사진을 모두 지우고 방을 닫음. 일정 자체는 남음)
   acts.delroom = async () => {
     if (!confirm(`"${roomName(k)}" 채팅방을 삭제할까요?\n이 방의 대화와 사진이 모두 지워지고 되돌릴 수 없습니다.\n(일정과 참석 기록은 그대로 남습니다)`)) return;
@@ -1331,17 +1351,16 @@ async function openRoom(k) {
   acts.delmsg = async d => {
     if (!confirm('이 메시지를 지울까요?')) return;
     const r = rooms[k], m = r.msgs.find(x => x.id == d.id);
-    if (await api(sb.from('chat_messages').delete().eq('id', d.id), '지웠습니다')) { if (m?.photo_path) sb.storage.from('photos').remove([m.photo_path]); r.msgs = r.msgs.filter(x => x.id != d.id); drawChat(true) }
+    if (await api(sb.from(tbl).delete().eq('id', d.id), '지웠습니다')) { if (m?.photo_path) sb.storage.from('photos').remove([m.photo_path]); r.msgs = r.msgs.filter(x => x.id != d.id); drawChat(true) }
   };
   // 사진은 고르면 바로 보냄 (입력 중인 글은 그대로 둠)
   acts.cphoto = () => pickFile('image/*', async f => {
     let img; try { img = await shrinkPhoto(f) } catch { return alert('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.') }
     const path = `${me.id}/chat-${crypto.randomUUID()}.jpg`;
     if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), PHOTO_OPT))) return;
-    busy(true); const { data, error } = await sb.from('chat_messages').insert({ member_id: me.id, body: '', photo_path: path, event_id: ev }).select().single(); busy(false);
-    if (error) { sb.storage.from('photos').remove([path]); alert(chatErr(error)); if (error.code === '42501') refresh(); return }
-    onChat(data);
-    sb.functions.invoke('slf-admin', { body: { action: 'chat', id: data.id } });
+    busy(true); const { data, error } = await sb.from(tbl).insert(row({ body: '', photo_path: path })).select().single(); busy(false);
+    if (error) { sb.storage.from('photos').remove([path]); alert(dm && error.code === '42501' ? '이 회원에게는 메시지를 보낼 수 없습니다.\n(탈퇴했거나 아직 가입 승인 전인 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
+    onChat(data); notify(data.id);
   });
   // 자판의 엔터는 줄바꿈, 보내기는 [보내기] 버튼으로만. 여러 줄이 되면 입력칸이 늘어남
   const grow = () => { const t = $('#chatIn'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 3, 130) + 'px' };
@@ -1349,14 +1368,13 @@ async function openRoom(k) {
   $('#chatForm').onsubmit = async e => {
     e.preventDefault(); const inp = $('#chatIn'), body = inp.value.trim(); if (!body) return;
     inp.value = ''; grow(); inp.blur();  // 보내면 자판을 내림
-    const { data, error } = await sb.from('chat_messages').insert({ member_id: me.id, body, event_id: ev }).select().single();
-    if (error) { inp.value = body; grow(); alert(chatErr(error)); if (error.code === '42501') refresh(); return }
-    onChat(data);
-    sb.functions.invoke('slf-admin', { body: { action: 'chat', id: data.id } });  // 알림은 실패해도 대화는 계속
+    const { data, error } = await sb.from(tbl).insert(row({ body })).select().single();
+    if (error) { inp.value = body; grow(); alert(dm && error.code === '42501' ? '이 회원에게는 메시지를 보낼 수 없습니다.\n(탈퇴했거나 아직 가입 승인 전인 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
+    onChat(data); notify(data.id);
   };
   // 알림 켜기/끄기 (휴대폰 앱에서만): 전체방은 이 기기의 전체방 알림, 일정 방은 그 방만
   const { data: toks } = await sb.from('push_tokens').select('chat').eq('member_id', me.id);
-  if (toks?.length && curRoom() === k) {
+  if (!dm && toks?.length && curRoom() === k) {  // 1:1은 끄기 없음 (카톡처럼 나에게 온 말은 알림)
     const a = $('#act'), label = () => { a.textContent = on ? '🔔 알림 켜짐' : '🔕 알림 꺼짐'; iconize(a) };
     let on;
     if (ev) {
@@ -1896,9 +1914,29 @@ new MutationObserver(a11y).observe(app, { childList: true, subtree: true });
 iconize(document.getElementById('tabs'));
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#viewer').style.display === 'flex') return closeViewer();
+  if (e.key === 'Escape' && !$('#sheet').hidden) return closeSheet();
   const t = e.target;
   if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[role=link]:not(a), [role=button]:not(button)')) { e.preventDefault(); t.click() }
 });
+// 회원 프로필 창 (카톡 프로필처럼 아래에서 올라옴): [1:1 채팅] [통화(번호 공개한 회원만)] + 운영진은 [회원 정보]
+let sheetFrom = null;
+function openProfile(id, from) {
+  const m = get('members', id); if (!m) return toast('명단에 없는 회원입니다');
+  const self = m.id === me.id, tel = digits(m.phone);
+  $('#sheet .box').innerHTML = `<div class="avatar">${esc(m.name.slice(0, 1))}</div><h2>${esc(m.name)}${self ? ' <small class="sub">(나)</small>' : ''}</h2>
+    <div>${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${streakBadge(m.id)}${badgeChip(m.id)}</div>
+    <p class="sub" style="margin:8px 0 0">${m.phone ? esc(fmtPhone(m.phone)) : '연락처 비공개'}</p>
+    <div class="btns">${self ? '' : `<button data-sgo="#/chat/dm:${m.id}">💬 1:1 채팅</button>`}${tel && !self ? `<a class="gray" style="background:rgba(47,208,138,.16);color:#7ff0bd;border:1px solid rgba(47,208,138,.5)" href="tel:${tel}">📞 통화</a>` : ''}
+      ${isStaff() ? `<button class="gray" data-sgo="#/member/${m.id}">회원 정보</button>` : self ? '<button class="gray" data-sgo="#/me">내 기록</button>' : ''}</div>
+    <button class="gray wide" style="margin:10px 0 0" data-sclose>닫기</button>`;
+  sheetFrom = from; $('#sheet').hidden = false; $('#sheet .box').focus();
+}
+function closeSheet() { if ($('#sheet').hidden) return; $('#sheet').hidden = true; sheetFrom?.focus?.(); sheetFrom = null }
+$('#sheet').onclick = e => {
+  const g = e.target.closest('[data-sgo]');
+  if (g) { $('#sheet').hidden = true; sheetFrom = null; return go(g.dataset.sgo) }
+  if (e.target.id === 'sheet' || e.target.closest('[data-sclose]')) closeSheet();
+};
 let viewerFrom = null;
 function openViewer(src, from) { viewerFrom = from; $('#viewer img').src = src; $('#viewer').style.display = 'flex'; $('#viewer').focus() }
 function closeViewer() { $('#viewer').style.display = 'none'; viewerFrom?.focus?.() }
@@ -1916,6 +1954,7 @@ function route() {
 }
 function rerender() { const y = scrollY, [name, arg] = route(); R[name](arg); scrollTo(0, y) }
 async function render() {
+  closeSheet();
   const [name, arg] = route(), tab = TAB[name] || name;
   document.querySelectorAll('#tabs a').forEach(a => { a.classList.toggle('on', a.dataset.tab === tab); a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current') });
   const h = location.hash;
@@ -1977,6 +2016,7 @@ window.addEventListener('hashchange', render);
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   if (a && a.dataset.act === 'view') return openViewer(a.dataset.src || a.src, a);
+  if (a && a.dataset.act === 'prof') return openProfile(a.dataset.id, a);
   if (a && acts[a.dataset.act]) { e.preventDefault(); return acts[a.dataset.act](a.dataset) }
   const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
 });
@@ -1995,6 +2035,7 @@ $('#back').onclick = () => history.back();
 if (NATIVE) {
   Cap.Plugins.App.addListener('backButton', () => {
     if ($('#viewer').style.display === 'flex') return $('#viewer').click();
+    if (!$('#sheet').hidden) return closeSheet();
     if (busyN) return;  // 처리 중에는 뒤로가기 무시
     if (location.hash && location.hash !== '#/') history.back(); else Cap.Plugins.App.exitApp();
   });
