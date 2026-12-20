@@ -1359,7 +1359,7 @@ async function openRoom(k) {
     const path = `${me.id}/chat-${crypto.randomUUID()}.jpg`;
     if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), PHOTO_OPT))) return;
     busy(true); const { data, error } = await sb.from(tbl).insert(row({ body: '', photo_path: path })).select().single(); busy(false);
-    if (error) { sb.storage.from('photos').remove([path]); alert(dm && error.code === '42501' ? '이 회원에게는 메시지를 보낼 수 없습니다.\n(탈퇴했거나 아직 가입 승인 전인 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
+    if (error) { sb.storage.from('photos').remove([path]); alert(dm && error.code === '42501' ? '이 회원에게는 메시지를 보낼 수 없습니다.\n(앱에 가입하지 않았거나 탈퇴한 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
     onChat(data); notify(data.id);
   });
   // 자판의 엔터는 줄바꿈, 보내기는 [보내기] 버튼으로만. 여러 줄이 되면 입력칸이 늘어남
@@ -1369,7 +1369,7 @@ async function openRoom(k) {
     e.preventDefault(); const inp = $('#chatIn'), body = inp.value.trim(); if (!body) return;
     inp.value = ''; grow(); inp.blur();  // 보내면 자판을 내림
     const { data, error } = await sb.from(tbl).insert(row({ body })).select().single();
-    if (error) { inp.value = body; grow(); alert(dm && error.code === '42501' ? '이 회원에게는 메시지를 보낼 수 없습니다.\n(탈퇴했거나 아직 가입 승인 전인 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
+    if (error) { inp.value = body; grow(); alert(dm && error.code === '42501' ? '이 회원에게는 메시지를 보낼 수 없습니다.\n(앱에 가입하지 않았거나 탈퇴한 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
     onChat(data); notify(data.id);
   };
   // 알림 켜기/끄기 (휴대폰 앱에서만): 전체방은 이 기기의 전체방 알림, 일정 방은 그 방만
@@ -1922,11 +1922,11 @@ document.addEventListener('keydown', e => {
 let sheetFrom = null;
 function openProfile(id, from) {
   const m = get('members', id); if (!m) return toast('명단에 없는 회원입니다');
-  const self = m.id === me.id, tel = digits(m.phone);
+  const self = m.id === me.id, tel = digits(m.phone), hasApp = !!(m.user_id || m.app);  // 앱에 가입한 회원만 1:1 채팅 가능
   $('#sheet .box').innerHTML = `<div class="avatar">${esc(m.name.slice(0, 1))}</div><h2>${esc(m.name)}${self ? ' <small class="sub">(나)</small>' : ''}</h2>
     <div>${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${streakBadge(m.id)}${badgeChip(m.id)}</div>
-    <p class="sub" style="margin:8px 0 0">${m.phone ? esc(fmtPhone(m.phone)) : '연락처 비공개'}</p>
-    <div class="btns">${self ? '' : `<button data-sgo="#/chat/dm:${m.id}">💬 1:1 채팅</button>`}${tel && !self ? `<a class="gray" style="background:rgba(47,208,138,.16);color:#7ff0bd;border:1px solid rgba(47,208,138,.5)" href="tel:${tel}">📞 통화</a>` : ''}
+    <p class="sub" style="margin:8px 0 0">${m.phone ? esc(fmtPhone(m.phone)) : '연락처 비공개'}</p>${self || hasApp ? '' : '<p class="sub" style="margin:6px 0 0">앱에 가입하지 않은 회원이라 1:1 채팅은 할 수 없어요</p>'}
+    <div class="btns">${self || !hasApp ? '' : `<button data-sgo="#/chat/dm:${m.id}">💬 1:1 채팅</button>`}${tel && !self ? `<a class="gray" style="background:rgba(47,208,138,.16);color:#7ff0bd;border:1px solid rgba(47,208,138,.5)" href="tel:${tel}">📞 통화</a>` : ''}
       ${isStaff() ? `<button class="gray" data-sgo="#/member/${m.id}">회원 정보</button>` : self ? '<button class="gray" data-sgo="#/me">내 기록</button>' : ''}</div>
     <button class="gray wide" style="margin:10px 0 0" data-sclose>닫기</button>`;
   sheetFrom = from; $('#sheet').hidden = false; $('#sheet .box').focus();
