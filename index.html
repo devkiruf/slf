@@ -102,7 +102,7 @@ button.sm{min-height:44px;padding:6px 14px;font-size:.9rem;border-radius:999px}
 .c-green{background:var(--cg-bg);color:var(--cg)}
 .c-red{background:var(--cr-bg);color:var(--cr)}
 .c-purple{background:var(--cp-bg);color:var(--cp)}
-.c-gray{background:var(--cy-bg);color:var(--cy)}
+.c-gray{background:var(--cy-bg);color:var(--cy)}.c-white{background:#fff;color:#0b2545}
 .chev{color:var(--faint);font-size:1.4rem;font-weight:300}
 dl.kv{display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:8px;margin:4px 0}dl.kv dt{white-space:nowrap}dl.kv dt{color:var(--muted)}dl.kv dd{margin:0;overflow-wrap:anywhere}html.big dl.kv{grid-template-columns:minmax(0,1fr);row-gap:2px}html.big dl.kv dd{margin-bottom:8px}@media (max-width:359px){dl.kv{grid-template-columns:minmax(0,1fr);row-gap:2px}dl.kv dd{margin-bottom:8px}}
 .avatar{width:42px;height:42px;flex:none;border-radius:50%;background:linear-gradient(180deg,#6d8aa8,#46607d);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
@@ -516,7 +516,7 @@ function rewardStreak(mid, type) {
 }
 const rewardDue = () => db.members.flatMap(m => ['정기동출', '번개'].map(k => ({ m, k, ...rewardStreak(m.id, k) }))).filter(x => x.n >= STREAK);
 const badgeN = (mid, kind) => db.rewards.filter(r => r.mid === mid && (!kind || r.kind === kind)).length;
-const badgeChip = mid => badgeN(mid) ? chip(`🐟 ${badgeN(mid)}`, 'c-orange') : '';
+const badgeChip = mid => badgeN(mid) ? chip(`🐟 ${badgeN(mid)}`, 'c-white') : '';
 // 종류별 개수 (0개인 종류는 뺌). 조과·직접 추가 배지는 연속 참석 셈과 상관없음
 const badgeKinds = mid => [['정기동출', '정기동출'], ['번개', '번개·정기모임'], ['조과', '조과 순위'], ['수기', '직접 추가']].map(([k, t]) => [t, badgeN(mid, k)]).filter(r => r[1]).map(([t, n]) => `${t} ${n}개`).join(' · ') || '아직 없음';
 const badgeLabel = r => r.kind === '조과' ? `<b>조과 순위 배지</b>${get('events', r.ev) || get('trips', r.ev) ? ` · ${esc((get('events', r.ev) || get('trips', r.ev)).name)}` : ''}` : r.kind === '수기' ? '<b>직접 추가한 배지</b>' : `${typeChip(r.kind)}<b>3연속 상품</b>`;
@@ -1174,7 +1174,7 @@ function prizeCard(x) {
   if (!ps.length && !(staff && (x.date || '') <= today())) return '';
   return `<div class="card"><div class="ct"><h2>🏆 조과 순위</h2>${staff ? `<button class="sm green" data-go="#/prizeform/${x.id}">${ps.length ? '수정' : '＋ 입력'}</button>` : ''}</div>
     <div class="rows">${ps.map(p => `<div class="r"><div class="medal" aria-label="${rankName(p.rank)}">${rankIcon(p.rank)}</div><div class="grow">
-      <b>${rankName(p.rank)} ${esc(get('members', p.mid)?.name || p.name || '-')}</b>${p.badge ? ' ' + chip('🐟 배지', 'c-orange') : ''}${prizeLine(p) ? `<div>${prizeLine(p)}</div>` : ''}
+      <b>${rankName(p.rank)} ${esc(get('members', p.mid)?.name || p.name || '-')}</b>${p.badge ? ' ' + chip('🐟 배지', 'c-white') : ''}${prizeLine(p) ? `<div>${prizeLine(p)}</div>` : ''}
       ${p.prize ? `<div class="sub">🎁 상품: ${esc(p.prize)}</div>` : ''}</div></div>`).join('') || empty('아직 순위를 입력하지 않았습니다')}</div></div>`;
 }
 R.prizeform = id => {
