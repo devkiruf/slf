@@ -293,7 +293,7 @@ const isStaff = () => !!me && ['president', 'treasurer'].includes(me.role);
 const isPres = () => me?.role === 'president';
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 33, APP_NAME = '4.8';
+const APP_VERSION = 34, APP_NAME = '4.9';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -417,7 +417,7 @@ async function reload() {
     fetchAll(staff ? 'members' : 'directory'), fetchAll('events'), fetchAll('attendance'), fetchAll('payments'),
     fetchAll('catches'), fetchAll('notices'), staff ? fetchAll('ledger') : [], fetchAll('rewards'), fetchAll('settings'), fetchAll('posts')]);
   const d = blank();
-  d.rewards = rews.map(r => ({ id: r.id, mid: r.member_id, kind: r.kind, until: r.until_date, at: r.awarded_at }));
+  d.rewards = rews.map(r => ({ id: r.id, mid: r.member_id, kind: r.kind, until: r.until_date, at: r.awarded_at, ev: r.event_id }));
   for (const s of sets) d.settings[s.key] = s.value;
   d.posts = psts.map(p => ({ id: p.id, mid: p.member_id, title: p.title, body: p.body, photos: p.photos || [], urls: (p.photos || []).map(photoUrl), at: p.created_at, edited: p.updated_at !== p.created_at })).sort((a, b) => b.at.localeCompare(a.at));
   for (const m of mem) {
@@ -517,6 +517,9 @@ function rewardStreak(mid, type) {
 const rewardDue = () => db.members.flatMap(m => ['정기동출', '번개'].map(k => ({ m, k, ...rewardStreak(m.id, k) }))).filter(x => x.n >= STREAK);
 const badgeN = (mid, kind) => db.rewards.filter(r => r.mid === mid && (!kind || r.kind === kind)).length;
 const badgeChip = mid => badgeN(mid) ? chip(`🏅 ${badgeN(mid)}`, 'c-orange') : '';
+// 종류별 개수 (0개인 종류는 뺌). 조과·직접 추가 배지는 연속 참석 셈과 상관없음
+const badgeKinds = mid => [['정기동출', '정기동출'], ['번개', '번개·정기모임'], ['조과', '조과 순위'], ['수기', '직접 추가']].map(([k, t]) => [t, badgeN(mid, k)]).filter(r => r[1]).map(([t, n]) => `${t} ${n}개`).join(' · ') || '아직 없음';
+const badgeLabel = r => r.kind === '조과' ? `<b>조과 순위 배지</b>${get('events', r.ev) || get('trips', r.ev) ? ` · ${esc((get('events', r.ev) || get('trips', r.ev)).name)}` : ''}` : r.kind === '수기' ? '<b>직접 추가한 배지</b>' : `${typeChip(r.kind)}<b>3연속 상품</b>`;
 
 // 회비 입금 계좌 (관리자가 입력, 회원은 보고 복사)
 const bankText = () => { const b = db.settings.bank_account; return b?.number ? `${b.bank || ''} ${b.number}`.trim() : '' };
@@ -721,7 +724,7 @@ R.members = () => {
     const ms = db.members.filter(m => (m.name + (m.phone || '')).toLowerCase().includes(q) && (!s.f || (s.f === 'Y') === m.active)).sort(byName);
     return `<div class="ct"><small>${ms.length}명</small></div><div class="rows">${ms.map(m => {
       return `<div class="r" data-act="prof" data-id="${m.id}"><div class="avatar">${esc(m.name.slice(0, 1))}</div>
-        <div class="grow"><b>${esc(m.name)}</b> ${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${staff && !m.user_id ? chip('앱 미가입', 'c-gray') : ''}${streakBadge(m.id)}${badgeChip(m.id)}
+        <div class="grow"><b>${esc(m.name)}</b> ${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${badgeChip(m.id)}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${staff && !m.user_id ? chip('앱 미가입', 'c-gray') : ''}${streakBadge(m.id)}
           <div class="sub">${m.phone ? esc(fmtPhone(m.phone)) : staff ? '연락처 없음' : '연락처 비공개'}</div></div>
         <span class="chev">›</span></div>`;
     }).join('') || empty('회원이 없습니다')}</div>`;
@@ -769,6 +772,7 @@ R.member = id => {
   screen(self && !staff ? '내 기록' : m.name, `${m.grade || ''} · ${ROLE[m.role] || '회원'}${!m.active ? ' · 휴면' : ''}`, `
     <div class="card"><dl class="kv">
       <dt>이름</dt><dd><b>${esc(m.name)}</b></dd>
+      <dt>배지</dt><dd><b>🏅 총 ${badgeN(id)}개</b></dd>
       <dt>연락처</dt><dd>${m.phone ? `${esc(fmtPhone(m.phone))} ${tel && !self ? `<a href="tel:${tel}" class="chip c-green" style="text-decoration:none;font-size:.8rem;padding:4px 10px">📞 전화</a>` : ''}` : '-'}</dd>
       ${staff ? `<dt>가입일</dt><dd>${fmtD(m.join)}</dd><dt>앱 계정</dt><dd>${m.user_id ? '가입함' : '없음 (명단만)'}</dd>${m.memo ? `<dt>메모</dt><dd>${esc(m.memo)}</dd>` : ''}` : ''}</dl></div>
     <div class="bar">${yearSel('y', y, true)}</div>
@@ -777,13 +781,12 @@ R.member = id => {
       ${stat('회비 납부', won(fs.paid), '', 'green')}${stat('미납', won(fs.due), '', fs.due ? 'red' : '')}${stat('조과', cs.reduce((a, c) => a + (+c.count || 0), 0) + '마리')}</div>
     <div class="card"><div class="ct"><h2>🔥 지금 연속 참석</h2></div>
       <div>정기동출 <b>${streak(id, '정기동출')}회</b> · 번개·정기모임 <b>${streak(id, '번개')}회</b> ${streakBadge(id)}</div></div>
-    <div class="card" id="badges"><div class="ct"><h2>🏅 받은 배지</h2><small>모두 ${badgeN(id)}개</small></div>
-      <div>정기동출 <b>${badgeN(id, '정기동출')}개</b> · 번개·정기모임 <b>${badgeN(id, '번개')}개</b></div>
-      <div class="rows">${db.rewards.filter(r => r.mid === id).sort((a, b) => b.at.localeCompare(a.at)).map(r => `<div class="r"><div class="grow">${typeChip(r.kind)}<b>3연속 상품</b><div class="sub">${fmtD(r.at.slice(0, 10))} 증정</div></div>${staff ? `<button class="sm gray" data-act="unaward" data-id="${r.id}">증정 취소</button>` : ''}</div>`).join('')}</div>
-      ${staff ? `<div class="addbadge"><div class="sub" style="margin:10px 0 6px">예전에 받은 배지를 직접 넣을 수 있어요. 받은 날 다음 일정부터 다시 3번 연속을 셉니다.</div>
-        <label for="bk">배지 종류</label><select id="bk"><option value="정기동출">정기동출</option><option value="번개">번개·정기모임</option></select>
-        <label for="bd">실제로 받은 날</label><input id="bd" type="date" max="${today()}">
-        <button class="wide outline" data-act="addBadge" style="margin-top:8px">🏅 배지 추가</button></div>` : ''}</div>
+    <div class="card" id="badges"><div class="ct"><h2>🏅 받은 배지</h2><b>총 ${badgeN(id)}개</b></div>
+      <div class="sub">${badgeKinds(id)}</div>
+      <div class="rows">${db.rewards.filter(r => r.mid === id).sort((a, b) => b.at.localeCompare(a.at)).map(r => `<div class="r"><div class="grow">${badgeLabel(r)}<div class="sub">${fmtD(r.at.slice(0, 10))} ${r.kind === '수기' ? '추가' : '받음'}</div></div>${staff && (r.kind !== '조과' || !(get('events', r.ev) || get('trips', r.ev))) ? `<button class="sm gray" data-act="unaward" data-id="${r.id}" data-k="${r.kind}">${r.kind === '정기동출' || r.kind === '번개' ? '증정 취소' : '빼기'}</button>` : ''}</div>`).join('')}</div>
+      ${staff ? `<div class="addbadge"><div class="sub" style="margin:10px 0 6px">예전에 받은 배지를 개수만큼 넣을 수 있어요. 3번 연속 참석 셈은 그대로 이어집니다.</div>
+        <div class="bar" style="margin:0;align-items:end"><div><label for="bn">추가할 개수</label><input id="bn" type="number" inputmode="numeric" min="1" max="50" step="1" value="1"></div>
+        <button class="outline" data-act="addBadge">🏅 배지 추가</button></div></div>` : ''}</div>
     ${self ? bankCard() : ''}
     <div class="card"><div class="ct"><h2>💰 회비 장부</h2><small>${feeEvs.length}건</small></div>
       ${feeEvs.length ? `<div class="rows">${feeEvs.map(e => { const p = e.pay?.[id]; return `<div class="r" data-go="#/event/${e.id}"><div class="grow"><b>${esc(e.name)}</b>
@@ -800,14 +803,13 @@ R.member = id => {
   acts.pw = () => resetPw(m);
   acts.copyBank = () => copyText(bankText(), '계좌번호를 복사했습니다. 은행 앱에 붙여 넣으세요');
   acts.addBadge = async () => {
-    const kind = $('#bk').value, date = $('#bd').value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return alert('실제로 받은 날을 골라 주세요.');
-    if (date > today()) return alert('받은 날은 오늘이나 그 이전이어야 합니다.');
-    const cur = rewardStreak(id, kind), reset = cur.n && date >= cur.top ? `\n\n⚠ 지금 ${cur.n}번 연속 참석 중인데, 이 배지를 넣으면 ${fmtD(date)} 다음 일정부터 다시 셉니다.` : '';
-    if (!confirm(`${m.name} 회원에게 ${streakName(kind)} 3연속 배지를 추가할까요?\n받은 날: ${fmtD(date)}${reset}`)) return;
-    if (await api(sb.from('rewards').insert({ member_id: id, kind, until_date: date, awarded_at: date + 'T12:00:00+09:00' }), '배지를 추가했습니다')) { busy(true); try { await reload(); rerender() } finally { busy(false) } }
+    const n = Number($('#bn').value);
+    if (!Number.isInteger(n) || n < 1 || n > 50) return alert('추가할 개수를 1~50 사이로 넣어 주세요.');
+    if (!confirm(`${m.name} 회원에게 배지 ${n}개를 추가할까요?\n(3번 연속 참석 셈은 그대로입니다)`)) return;
+    const rows = Array.from({ length: n }, () => ({ member_id: id, kind: '수기', until_date: today() }));
+    if (await api(sb.from('rewards').insert(rows), `배지 ${n}개를 추가했습니다`)) { busy(true); try { await reload(); rerender() } finally { busy(false) } }
   };
-  acts.unaward = d => del(sb.from('rewards').delete().eq('id', d.id), '이 증정 기록을 취소할까요?\n배지 개수가 하나 줄고, 연속 참석을 다시 그 전부터 셉니다.', 'stay');
+  acts.unaward = d => del(sb.from('rewards').delete().eq('id', d.id), d.k !== '정기동출' && d.k !== '번개' ? '이 배지 1개를 뺄까요?' : '이 증정 기록을 취소할까요?\n배지 개수가 하나 줄고, 연속 참석을 다시 그 전부터 셉니다.', 'stay');
   acts.del = async () => {
     if (!confirm(`${m.name} 회원을 탈퇴 처리할까요?\n\n· 앱 계정이 지워져, 다시 쓰려면 새로 가입하고 승인을 받아야 합니다.\n· 참석·회비·조과 기록은 남고 명단에서는 휴면으로 바뀝니다.\n· 기록이 하나도 없으면 명단에서 지웁니다.`)) return;
     const r = await adminCall({ action: 'withdraw', member_id: id }); if (!r) return;
@@ -831,7 +833,7 @@ R.memberform = id => {
     <label class="chk"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> 활동 회원 (끄면 휴면)</label>
     <label class="chk"><input type="checkbox" name="pub" ${m.phone_public ? 'checked' : ''}> 다른 회원에게 연락처 공개 (본인 동의 시)</label>
     <label>메모</label><input name="memo" value="${esc(m.memo || '')}">
-    ${m.id ? '<p class="sub" style="margin:14px 2px 0">🏅 예전에 받은 3연속 배지는 회원 화면의 <b>받은 배지</b> 칸에서 추가할 수 있어요.</p>' : ''}
+    ${m.id ? `<p class="sub" style="margin:14px 2px 0">🏅 지금 배지 <b>총 ${badgeN(m.id)}개</b>. 예전에 받은 배지는 회원 화면의 <b>받은 배지</b> 칸에서 개수만큼 추가할 수 있어요.</p>` : ''}
     <button class="wide" style="margin:18px 0 0">저장</button></form>`, { back: true });
   $('#fm').onsubmit = async e => {
     e.preventDefault(); const v = formVals(e.target);
@@ -1165,12 +1167,13 @@ const catchRow = c => `<div class="r" ${isStaff() || c.mid === me.id ? `data-go=
 
 // 조과 순위 (1~3등: 누가, 무엇을, 몇 cm, 받은 상품). 운영진이 지난 일정에 입력, 모든 회원이 봄
 const MEDAL = ['🥇', '🥈', '🥉'];
+const prizeLine = p => [esc(p.fish || ''), +p.count ? `${+p.count}마리` : '', +p.size ? `<b>${+p.size}cm</b>` : '', +p.weight ? `<b>${+p.weight}kg</b>` : ''].filter(Boolean).join(' · ');
 function prizeCard(x) {
   const ps = (x.prizes || []).filter(p => [1, 2, 3].includes(p.rank)).sort((a, b) => a.rank - b.rank), staff = isStaff();
   if (!ps.length && !(staff && (x.date || '') <= today())) return '';
   return `<div class="card"><div class="ct"><h2>🏆 조과 순위</h2>${staff ? `<button class="sm green" data-go="#/prizeform/${x.id}">${ps.length ? '수정' : '＋ 입력'}</button>` : ''}</div>
     <div class="rows">${ps.map(p => `<div class="r"><div class="medal" aria-label="${p.rank}등">${MEDAL[p.rank - 1] || p.rank}</div><div class="grow">
-      <b>${p.rank}등 ${esc(get('members', p.mid)?.name || p.name || '-')}</b>${p.fish || +p.size ? `<div>${esc(p.fish || '')}${+p.size ? ` <b>${+p.size}cm</b>` : ''}</div>` : ''}
+      <b>${p.rank}등 ${esc(get('members', p.mid)?.name || p.name || '-')}</b>${p.badge ? ' ' + chip('🏅 배지', 'c-orange') : ''}${prizeLine(p) ? `<div>${prizeLine(p)}</div>` : ''}
       ${p.prize ? `<div class="sub">🎁 상품: ${esc(p.prize)}</div>` : ''}</div></div>`).join('') || empty('아직 순위를 입력하지 않았습니다')}</div></div>`;
 }
 R.prizeform = id => {
@@ -1188,27 +1191,42 @@ R.prizeform = id => {
     return `<div class="card"><div class="ct"><h2>${MEDAL[r - 1]} ${r}등</h2></div>
       <label>회원</label><select name="mid${r}">${opts(p.mid, p.name)}</select>
       <div class="bar" style="margin:0"><div><label>어종</label><input name="fish${r}" maxlength="30" placeholder="예: 우럭" value="${esc(p.fish || '')}"></div>
-      <div><label>크기 (cm)</label><input name="size${r}" type="number" inputmode="decimal" min="0" max="500" step="0.1" value="${+p.size || ''}"></div></div>
-      <label>받은 상품</label><input name="prize${r}" maxlength="60" placeholder="예: 낚싯대" value="${esc(p.prize || '')}"></div>`;
+      <div><label>마릿수</label><input name="count${r}" type="number" inputmode="numeric" min="0" max="9999" step="1" value="${+p.count || ''}"></div></div>
+      <div class="bar" style="margin:0"><div><label>크기 (cm)</label><input name="size${r}" type="number" inputmode="decimal" min="0" max="500" step="0.1" value="${+p.size || ''}"></div>
+      <div><label>무게 (kg)</label><input name="weight${r}" type="number" inputmode="decimal" min="0" max="500" step="0.01" value="${+p.weight || ''}"></div></div>
+      <label>받은 상품</label><input name="prize${r}" maxlength="60" placeholder="예: 낚싯대" value="${esc(p.prize || '')}">
+      <label>배지 수여</label><select name="badge${r}"><option value="">아니요</option><option value="Y" ${p.badge ? 'selected' : ''}>네 (배지 1개)</option></select></div>`;
   };
   screen('조과 순위 입력', x.name, `<form id="pf">${[1, 2, 3].map(row).join('')}
-    <p class="sub">비워 둔 등수는 저장되지 않습니다. 입력한 순위는 모든 회원이 볼 수 있어요.</p>
+    <p class="sub">비워 둔 등수는 저장되지 않습니다. 입력한 순위는 모든 회원이 볼 수 있어요.<br>배지를 줘도 3번 연속 참석 셈은 그대로 이어집니다.</p>
     <button class="wide green">저장</button></form>`, { back: true });
   $('#pf').onsubmit = async ev => {
     ev.preventDefault();
     const f = new FormData(ev.target), prizes = [];
     for (const r of [1, 2, 3]) {
       const mid = f.get('mid' + r), fish = String(f.get('fish' + r)).trim(), size = Math.round(parseFloat(f.get('size' + r)) * 10) / 10 || null, prize = String(f.get('prize' + r)).trim();
-      if (!mid && !fish && !size && !prize) continue;
+      const count = Math.round(parseFloat(f.get('count' + r))) || null, weight = Math.round(parseFloat(f.get('weight' + r)) * 100) / 100 || null, badge = f.get('badge' + r) === 'Y';
+      if (!mid && !fish && !size && !prize && !count && !weight && !badge) continue;
       if (!mid) return alert(`${r}등 회원을 골라 주세요.`);
-      prizes.push({ rank: r, mid, name: get('members', mid)?.name || (x.prizes || []).find(v => v.mid === mid)?.name || '', fish, size, prize });  // 이름도 남김: 나중에 명단에서 지워져도 보이게
+      prizes.push({ rank: r, mid, name: get('members', mid)?.name || (x.prizes || []).find(v => v.mid === mid)?.name || '', fish, count, size, weight, prize, badge: badge && !!get('members', mid) });  // 이름도 남김: 나중에 명단에서 지워져도 보이게
     }
     if (prizes.some((p, i) => p.rank !== i + 1)) return alert('1등부터 차례로 넣어 주세요.');
     if (new Set(prizes.map(p => p.mid)).size < prizes.length && !confirm('같은 회원이 두 등수에 들어 있습니다. 이대로 저장할까요?')) return;
     if (!prizes.length && (x.prizes || []).length && !confirm('입력한 순위를 모두 지울까요?')) return;
     busy(true);
     try {
-      if (!await api(sb.from('events').update({ prizes }).eq('id', id), '조과 순위를 저장했습니다')) return;
+      if (!await api(sb.from('events').update({ prizes }).eq('id', id))) return;
+      // 이 일정의 조과 배지를 순위에 맞춰 다시 맞춤 (kind '조과'라 연속 참석 셈은 안 건드림)
+      const got = await api(sb.from('rewards').select('id, member_id').eq('event_id', id).eq('kind', '조과'));  // 서버에서 바로 읽음 (화면 사본은 낡았을 수 있음)
+      const old = Array.isArray(got) ? got.map(w => ({ id: w.id, mid: w.member_id })) : null;
+      if (!old) { try { await reload() } catch {} return alert('순위는 저장됐지만 배지 반영이 안 됐습니다. [저장]을 한 번 더 눌러 주세요.') }
+      const want = prizes.filter(p => p.badge && get('members', p.mid)).map(p => p.mid);
+      const drop = [...old], add = [];
+      for (const mid of want) { const i = drop.findIndex(w => w.mid === mid); i >= 0 ? drop.splice(i, 1) : add.push(mid) }
+      const ok = (!drop.length || await api(sb.from('rewards').delete().in('id', drop.map(w => w.id))))
+        && (!add.length || await api(sb.from('rewards').insert(add.map(mid => ({ member_id: mid, kind: '조과', until_date: x.date || today(), event_id: id })))));
+      if (!ok) { try { await reload() } catch {} return alert('순위는 저장됐지만 배지 반영이 안 됐습니다. [저장]을 한 번 더 눌러 주세요.') }
+      toast('조과 순위를 저장했습니다');
       try { await reload() } catch {}
       history.back();
     } finally { busy(false) }
@@ -1722,7 +1740,7 @@ R.rewards = () => {
         <div class="grow"><b>${esc(x.m.name)}</b> ${badgeChip(x.m.id)}<div class="sub">${x.k === '번개' ? chip('번개·모임', 'c-orange') : typeChip(x.k)}${x.n}번 연속 참석 (마지막 ${fmtD(x.top)})</div></div>
         <button class="sm green" data-act="award" data-m="${x.m.id}" data-k="${x.k}" data-top="${x.top}">증정</button></div>`).join('') || empty('지금 상품 받을 회원이 없습니다')}</div></div>
     <div class="card"><div class="ct"><h2>🏅 배지 받은 회원</h2><small>${ranks.length}명</small></div>
-      <div class="rows">${ranks.map(m => `<div class="r" data-go="#/member/${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="sub">정기동출 ${badgeN(m.id, '정기동출')}개 · 번개·정기모임 ${badgeN(m.id, '번개')}개</div></div><div class="right"><b>🏅 ${badgeN(m.id)}개</b></div></div>`).join('') || empty('아직 없습니다')}</div></div>
+      <div class="rows">${ranks.map(m => `<div class="r" data-go="#/member/${m.id}"><div class="grow"><b>${esc(m.name)}</b><div class="sub">${badgeKinds(m.id)}</div></div><div class="right"><b>🏅 ${badgeN(m.id)}개</b></div></div>`).join('') || empty('아직 없습니다')}</div></div>
     <p class="sub">• 실제 참석 체크 기준입니다. 참석 체크를 안 한 일정은 건너뛰고 셉니다.<br>• [증정]을 누르면 목록에서 빠지고, 그 뒤 일정부터 다시 3번 연속이면 또 나옵니다.<br>• 잘못 눌렀으면 그 회원 화면의 "받은 배지"에서 [증정 취소]를 누르세요.</p>`, { back: true });
   acts.award = async d => {
     if (!confirm(`${mname(d.m)} 회원에게 ${streakName(d.k)} 3번 연속 참석 상품을 증정했나요?`)) return;
@@ -2125,7 +2143,7 @@ function openProfile(id, from) {
   const m = get('members', id); if (!m) return toast('명단에 없는 회원입니다');
   const self = m.id === me.id, tel = digits(m.phone), hasApp = !!(m.user_id || m.app);  // 앱에 가입한 회원만 1:1 채팅 가능
   $('#sheet .box').innerHTML = `<div class="avatar">${esc(m.name.slice(0, 1))}</div><h2>${esc(m.name)}${self ? ' <small class="sub">(나)</small>' : ''}</h2>
-    <div>${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${streakBadge(m.id)}${badgeChip(m.id)}</div>
+    <div>${m.grade ? chip(esc(m.grade), 'c-blue wrap') : ''}${badgeChip(m.id)}${m.role !== 'member' ? chip(ROLE[m.role], 'c-orange') : ''}${!m.active ? chip('휴면', 'c-gray') : ''}${streakBadge(m.id)}</div>
     <p class="sub" style="margin:8px 0 0">${m.phone ? esc(fmtPhone(m.phone)) : '연락처 비공개'}</p>${self || hasApp ? '' : '<p class="sub" style="margin:6px 0 0">앱에 가입하지 않은 회원이라 1:1 채팅은 할 수 없어요</p>'}
     <div class="btns">${self || !hasApp ? '' : `<button data-sgo="#/chat/dm:${m.id}">💬 1:1 채팅</button>`}${tel && !self ? `<a class="callbtn" href="tel:${tel}">📞 통화</a>` : ''}
       ${isStaff() ? `<button class="gray" data-sgo="#/member/${m.id}">회원 정보</button>` : self ? '<button class="gray" data-sgo="#/me">내 기록</button>' : ''}</div>
