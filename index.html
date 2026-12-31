@@ -295,10 +295,10 @@ const isPres = () => me?.role === 'president';
 const gradeName = g => !g || /^(role:.*|모임장|부방장)$/.test(g) ? '정회원' : g;  // 예전에 등급 칸에 직책을 글자로 적어 둔 경우: 진짜 직책과 헷갈리지 않게 정회원으로 봄
 const gradeOf = m => m.role !== 'member' ? ROLE[m.role] : gradeName(m.grade);
 const gradeChip = m => chip(esc(gradeOf(m)), m.role !== 'member' ? 'c-orange' : 'c-blue wrap');
-const noDm = () => me?.role === 'member' && me.grade === '일반회원';  // 일반회원은 1:1 메시지를 받기만 함 (서버 can_send_dm과 같은 규칙)
+const noDm = () => me?.role === 'member' && me.grade === '일반회원';  // 일반회원은 1:1 채팅을 먼저 시작할 수 없음. 상대가 먼저 보낸 방에서는 대화 가능 (서버 can_send_dm과 같은 규칙)
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 38, APP_NAME = '5.3';
+const APP_VERSION = 39, APP_NAME = '5.4';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -836,7 +836,7 @@ R.memberform = id => {
     <label>가입일</label><input name="join" type="date" value="${esc(m.join || '')}">
     <label>등급</label>${fixed ? `<div><b>${gradeOf(m)}</b> <span class="sub">(모임장만 바꿀 수 있습니다)</span></div>` : `<select name="grade">
       ${isPres() ? opt('role:president', '모임장 (전체 관리)', m.role === 'president') + opt('role:treasurer', '부방장 (회원·회비·출석·공지 관리)', m.role === 'treasurer') : ''}
-      ${grades.map(g => opt(g, g === '일반회원' ? '일반회원 (1:1 메시지 보내기 안 됨)' : g, m.role === 'member' && gradeName(m.grade) === g)).join('')}</select>`}
+      ${grades.map(g => opt(g, g === '일반회원' ? '일반회원 (1:1 채팅 먼저 걸기 안 됨)' : g, m.role === 'member' && gradeName(m.grade) === g)).join('')}</select>`}
     <label class="chk"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> 활동 회원 (끄면 휴면)</label>
     <label class="chk"><input type="checkbox" name="pub" ${m.phone_public ? 'checked' : ''}> 다른 회원에게 연락처 공개 (본인 동의 시)</label>
     <label>메모</label><input name="memo" value="${esc(m.memo || '')}">
@@ -1454,6 +1454,9 @@ function drawChat(newOne) {
       <button class="bub" style="min-height:0;font-weight:400;color:inherit;font-size:1rem" data-act="msel" data-id="${m.id}" aria-expanded="${chatSel == m.id}" aria-label="${esc(m.body)} (눌러서 복사${canDel ? '·지우기' : ''})">${esc(m.body)}</button>
       ${chatSel == m.id ? `<div style="display:flex;gap:6px;margin-top:4px"><button class="sm gray" data-act="mcopy" data-id="${m.id}">📋 복사</button>${canDel ? `<button class="sm red" data-act="delmsg" data-id="${m.id}">🗑 지우기</button>` : ''}</div>` : ''}<time>${hm(m.created_at)}</time></div>`;
   }).join('') || empty('첫 메시지를 남겨 보세요'));
+  // 일반회원의 1:1 방: 상대가 보낸 메시지가 있어야 입력칸이 열림 (보는 중에 와도 바로 열림)
+  const lock = isDm(k) && noDm() && !r.msgs.some(m => m.member_id !== me.id);
+  if ($('#chatForm')) { $('#chatForm').hidden = lock; $('#dmLock').hidden = !lock }
   if (!newOne || nearBottom) requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
 }
 // 채팅방 목록 (카톡처럼: 전체 채팅방은 맨 위, 나머지는 최근 대화 순, 대화 없는 방은 일정 날짜 순, 지난 방은 아래에 따로)
@@ -1473,7 +1476,7 @@ function roomRows() {
   const list = [...evs.filter(e => (e.date || '') >= today() || roomLast[e.id]).map(e => e.id), ...Object.keys(roomLast).filter(k => isDm(k) && inRoom(k))]
     .sort((a, b) => t(b).localeCompare(t(a)) || (evById(a) && evById(b) ? byDate(evById(a), evById(b)) : 0));
   return `<div class="rows">${roomRow('all')}${list.map(roomRow).join('')}</div>
-    ${list.length ? '' : `<p class="sub" style="margin:12px 4px 0">일정에 참석 신청하면 그 일정 채팅방이 여기에 생깁니다.${noDm() ? '' : '<br>1:1 채팅은 채팅방에서 이름을 누르거나, 더보기 → 회원 명단에서 시작하세요.'}</p>`}`;
+    ${list.length ? '' : `<p class="sub" style="margin:12px 4px 0">일정에 참석 신청하면 그 일정 채팅방이 여기에 생깁니다.${noDm() ? '<br>1:1 채팅은 상대가 먼저 보내면 여기에 생깁니다.' : '<br>1:1 채팅은 채팅방에서 이름을 누르거나, 더보기 → 회원 명단에서 시작하세요.'}</p>`}`;
 }
 R.chat = k => k ? openRoom(k) : chatList();
 function chatList() {
@@ -1567,7 +1570,7 @@ async function openRoom(k) {
   screen(roomName(k), dm ? '1:1 채팅 · 두 사람만 볼 수 있어요' : e ? `참석 신청 ${rsvpN(e)}명 · 운영진` : '가입한 회원 전원', `
     ${e ? `<div style="display:flex;gap:8px;justify-content:center;margin:0 0 8px"><button class="sm gray" data-go="${evLink(e)}">📅 일정 보기</button>${isStaff() ? `<button class="sm gray" data-act="rmenu" data-k="${k}" aria-label="채팅방 메뉴" aria-haspopup="menu">⋮ 메뉴</button>` : ''}</div>` : dm ? `<div style="display:flex;justify-content:center;margin:0 0 8px"><button class="sm gray" data-act="rmenu" data-k="${k}" aria-label="채팅방 메뉴" aria-haspopup="menu">⋮ 메뉴</button></div>` : ''}
     <div id="chatList" class="chat"><p class="empty">불러오는 중…</p></div>
-    ${dm && noDm() ? '<p class="dock sub center" style="margin:0">일반회원은 1:1 메시지를 받을 수만 있어요</p>' : `<form class="dock chatbar" id="chatForm"><button type="button" class="gray" data-act="cphoto" aria-label="사진 보내기">📷</button><textarea id="chatIn" rows="1" maxlength="2000" placeholder="메시지 입력" aria-label="메시지" enterkeyhint="enter"></textarea><button class="green">보내기</button></form>`}`, { back: true, dock: true });
+    <p class="dock sub center" style="margin:0" id="dmLock" hidden>일반회원은 상대가 먼저 보내야 대화할 수 있어요</p><form class="dock chatbar" id="chatForm" ${dm && noDm() ? 'hidden' : ''}><button type="button" class="gray" data-act="cphoto" aria-label="사진 보내기">📷</button><textarea id="chatIn" rows="1" maxlength="2000" placeholder="메시지 입력" aria-label="메시지" enterkeyhint="enter"></textarea><button class="green">보내기</button></form>`, { back: true, dock: true });
   const ev = e ? k : null;
   acts.rmenu = d => openRoomMenu(d.k, $(`#app [data-act=rmenu]`));
   // 보낼 줄: 단체방은 chat_messages(일정 id), 1:1은 dm_messages(받는 사람). 알림도 따로
@@ -1593,17 +1596,17 @@ async function openRoom(k) {
     const path = `${me.id}/chat-${crypto.randomUUID()}.jpg`;
     if (!await api(sb.storage.from('photos').upload(path, await toBlob(img), PHOTO_OPT))) return;
     busy(true); const { data, error } = await sb.from(tbl).insert(row({ body: '', photo_path: path })).select().single(); busy(false);
-    if (error) { sb.storage.from('photos').remove([path]); alert(dm && error.code === '42501' ? '1:1 메시지를 보낼 수 없습니다.\n(내 등급이 일반회원이거나, 상대가 앱에 가입하지 않았거나 탈퇴한 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
+    if (error) { sb.storage.from('photos').remove([path]); alert(dm && error.code === '42501' ? '1:1 메시지를 보낼 수 없습니다.\n(일반회원은 상대가 먼저 보낸 경우에만 보낼 수 있습니다. 상대가 앱에 가입하지 않았거나 탈퇴했을 수도 있습니다)' : chatErr(error)); if (error.code === '42501') refresh(); return }
     onChat(data); notify(data.id);
   });
   // 자판의 엔터는 줄바꿈, 보내기는 [보내기] 버튼으로만. 여러 줄이 되면 입력칸이 늘어남
   const grow = () => { const t = $('#chatIn'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 3, 130) + 'px' };
-  if ($('#chatIn')) $('#chatIn').oninput = grow;
-  if ($('#chatForm')) $('#chatForm').onsubmit = async e => {
+  $('#chatIn').oninput = grow;
+  $('#chatForm').onsubmit = async e => {
     e.preventDefault(); const inp = $('#chatIn'), body = inp.value.trim(); if (!body) return;
     inp.value = ''; grow(); inp.blur();  // 보내면 자판을 내림
     const { data, error } = await sb.from(tbl).insert(row({ body })).select().single();
-    if (error) { inp.value = body; grow(); alert(dm && error.code === '42501' ? '1:1 메시지를 보낼 수 없습니다.\n(내 등급이 일반회원이거나, 상대가 앱에 가입하지 않았거나 탈퇴한 회원)' : chatErr(error)); if (error.code === '42501') refresh(); return }
+    if (error) { inp.value = body; grow(); alert(dm && error.code === '42501' ? '1:1 메시지를 보낼 수 없습니다.\n(일반회원은 상대가 먼저 보낸 경우에만 보낼 수 있습니다. 상대가 앱에 가입하지 않았거나 탈퇴했을 수도 있습니다)' : chatErr(error)); if (error.code === '42501') refresh(); return }
     onChat(data); notify(data.id);
   };
   // 알림 켜기/끄기 (휴대폰 앱에서만, 채팅방 목록 ⋮ 메뉴와 같은 설정). 1:1은 끄기 없음 (카톡처럼 나에게 온 말은 알림)
@@ -1616,7 +1619,7 @@ async function openRoom(k) {
   if (dm) await unreadReady;  // 앱을 막 켰을 때: 나간 시각을 받은 뒤에 1:1 대화를 불러옴
   if (!rooms[k]) {
     const { data, error } = await roomQ(k).order('id', { ascending: false }).limit(100);
-    if (error) { if ($('#chatList')) $('#chatList').innerHTML = `<p class="empty">${esc(errMsg(error))}</p>`; return }
+    if (error) { if ($('#chatList')) $('#chatList').innerHTML = `<p class="empty">${esc(errMsg(error))}</p><button class="sm gray" style="align-self:center" data-act="retry">다시 시도</button>`; acts.retry = () => openRoom(k); return }
     rooms[k] = { msgs: data.reverse(), all: data.length < 100 };
   } else await catchUp(k);
   if (curRoom() !== k) return;
@@ -2158,11 +2161,11 @@ document.addEventListener('keydown', e => {
 let sheetFrom = null;
 function openProfile(id, from) {
   const m = get('members', id); if (!m) return toast('명단에 없는 회원입니다');
-  const self = m.id === me.id, tel = digits(m.phone), hasApp = !!(m.user_id || m.app);  // 앱에 가입한 회원만 1:1 채팅 가능
+  const self = m.id === me.id, tel = digits(m.phone), hasApp = !!(m.user_id || m.app), noStart = noDm() && !roomLast['dm:' + m.id];  // 앱에 가입한 회원만 1:1 채팅 가능
   $('#sheet .box').innerHTML = `<div class="avatar">${esc(m.name.slice(0, 1))}</div><h2>${esc(m.name)}${self ? ' <small class="sub">(나)</small>' : ''}</h2>
     <div>${gradeChip(m)}${badgeChip(m.id)}${!m.active ? chip('휴면', 'c-gray') : ''}${streakBadge(m.id)}</div>
-    <p class="sub" style="margin:8px 0 0">${m.phone ? esc(fmtPhone(m.phone)) : '연락처 비공개'}</p>${self || hasApp ? '' : '<p class="sub" style="margin:6px 0 0">앱에 가입하지 않은 회원이라 1:1 채팅은 할 수 없어요</p>'}${!self && hasApp && noDm() ? '<p class="sub" style="margin:6px 0 0">일반회원은 1:1 메시지를 보낼 수 없어요</p>' : ''}
-    <div class="btns">${self || !hasApp || noDm() ? '' : `<button data-sgo="#/chat/dm:${m.id}">💬 1:1 채팅</button>`}${tel && !self ? `<a class="callbtn" href="tel:${tel}">📞 통화</a>` : ''}
+    <p class="sub" style="margin:8px 0 0">${m.phone ? esc(fmtPhone(m.phone)) : '연락처 비공개'}</p>${self || hasApp ? '' : '<p class="sub" style="margin:6px 0 0">앱에 가입하지 않은 회원이라 1:1 채팅은 할 수 없어요</p>'}${!self && hasApp && noStart ? '<p class="sub" style="margin:6px 0 0">일반회원은 1:1 채팅을 먼저 걸 수 없어요. 상대가 먼저 보내면 대화할 수 있어요</p>' : ''}
+    <div class="btns">${self || !hasApp || noStart ? '' : `<button data-sgo="#/chat/dm:${m.id}">💬 1:1 채팅</button>`}${tel && !self ? `<a class="callbtn" href="tel:${tel}">📞 통화</a>` : ''}
       ${isStaff() ? `<button class="gray" data-sgo="#/member/${m.id}">회원 정보</button>` : self ? '<button class="gray" data-sgo="#/me">내 기록</button>' : ''}</div>
     <button class="gray wide" style="margin:10px 0 0" data-sclose>닫기</button>`;
   iconize($('#sheet .box')); sheetFrom = from; $('#sheet').hidden = false; $('#sheet .box').focus();
