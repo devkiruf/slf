@@ -294,7 +294,7 @@ const isPres = () => me?.role === 'president';
 const noDm = () => me?.role === 'member' && me.grade === '일반회원';  // 일반회원은 1:1 메시지를 받기만 함 (서버 can_send_dm과 같은 규칙)
 const ROLE = { president: '모임장', treasurer: '부방장', member: '회원' };
 // 앱 버전: 고칠 때마다 android versionCode와 같이 올리고, 관리자 페이지의 version.json도 같은 숫자로
-const APP_VERSION = 36, APP_NAME = '5.1';
+const APP_VERSION = 37, APP_NAME = '5.2';
 let newVersion = null;
 async function checkVersion() {
   if (!NATIVE || !CFG.pageUrl) return;
@@ -678,7 +678,7 @@ R.home = () => {
     const mon = db.events.filter(e => (e.date || '').startsWith(ym));
     const dueSet = new Set(); let due = 0;
     for (const e of db.events) for (const mid in e.att || {}) { const o = owed(e, mid); if (o) { due += o; dueSet.add(mid) } }
-    const cs = db.catches.filter(c => inYear(c.date, THIS_YEAR));
+    const cs = db.catches;
     const due3 = rewardDue().length;
     cards = `${db.pending.length ? `<div class="warn" data-go="#/approvals">🔔 <b>가입 승인 대기 ${db.pending.length}명</b> — 눌러서 승인하세요</div>` : ''}
       ${backupWarn()}
@@ -687,7 +687,7 @@ R.home = () => {
       ${stat('활동 회원', db.members.filter(m => m.active).length + '명', `전체 ${db.members.length}명`, '', '#/members')}
       ${stat('이번 달 일정', mon.length + '회', ['정기동출', '정기모임', '번개'].map(k => `${typeShort(k)} ${mon.filter(e => e.type === k).length}`).join(' · '), '', '#/events')}
       ${stat('회비 미납', won(due), `${dueSet.size}명 미납`, due ? 'red' : '', '#/fees')}
-      ${stat(`${THIS_YEAR}년 조과`, cs.reduce((s, c) => s + (+c.count || 0), 0) + '마리', `기록 ${cs.length}건`, '', '#/catches')}</div>
+      ${stat('조과', cs.reduce((s, c) => s + (+c.count || 0), 0) + '마리', `기록 ${cs.length}건`, '', '#/catches')}</div>
       <div class="g2">
       <button class="outline" data-act="newEv" data-t="정기동출">＋ 정기동출</button>
       <button class="outline" data-act="newEv" data-t="정기모임">＋ 정기모임</button>
@@ -697,13 +697,13 @@ R.home = () => {
   } else {
     const fs = feeSummary(me.id, '');
     cards = `<div class="g2">
-      ${stat(`${THIS_YEAR}년 참석`, attCount(me.id, THIS_YEAR) + '회', streakBadge(me.id) || '정기동출·번개·정기모임', '', '#/me')}
+      ${stat('참석', attCount(me.id) + '회', streakBadge(me.id) || '정기동출·번개·정기모임', '', '#/me')}
       <div class="stat"><div class="l">회비 미납</div><div class="v ${fs.due ? 'red' : ''}">${won(fs.due)}</div>
         ${fs.due && bankText() ? '<button class="sm gray" style="margin-top:4px;min-height:36px;padding:4px 10px" data-act="copyBank">📋 계좌 복사</button>' : `<div class="s">${fs.due ? fs.dueList.length + '건' : '없음'}</div>`}</div></div>
       <button class="wide outline" data-act="newCatch">🐟 내 조과 기록하기</button>`;
   }
-  const att = attCount(me.id, THIS_YEAR);
-  screen('바다생활낚시 SLF', '', `<div class="band"><div class="hi">${esc(me.name)}님, 안녕하세요</div><div class="hs">${esc(me.role !== 'member' ? ROLE[me.role] : me.grade || ROLE[me.role])} · ${att ? `올해 <b>${att}번</b> 함께했어요` : '올해도 함께해요'}</div></div>
+  const att = attCount(me.id);
+  screen('바다생활낚시 SLF', '', `<div class="band"><div class="hi">${esc(me.name)}님, 안녕하세요</div><div class="hs">${esc(me.role !== 'member' ? ROLE[me.role] : me.grade || ROLE[me.role])} · ${att ? `지금까지 <b>${att}번</b> 함께했어요` : '반갑습니다'}</div></div>
     ${hero}${versionBanner()}${cards}
     ${note ? `<div class="card r" data-go="#/notices" style="display:flex;align-items:center;gap:12px">
       <span class="mi" style="width:40px;height:40px">📢</span>
@@ -1105,7 +1105,7 @@ const ledRow = l => `<div class="r" data-go="#/ledgerform/${l.id}"><div class="g
 
 R.fees = () => {
   if (!isStaff()) return R.member(me.id);
-  const s = st({ y: THIS_YEAR, m: '' }), per = d => inPer(d, s.y, s.m);
+  const s = st({ y: '', m: '' }), per = d => inPer(d, s.y, s.m);
   const evs = db.events.filter(e => per(e.date) && (e.fee > 0 || Object.keys(e.pay).length)).sort(byDateDesc);
   const paid = evs.reduce((a, e) => a + paidOf(e), 0), due = evs.reduce((a, e) => a + dueOf(e), 0);
   const led = db.ledger.filter(l => per(l.date)).sort(byDateDesc);
@@ -1264,7 +1264,7 @@ const catchCard = (c, i) => `<div class="ccard" ${catchOpen(c)}><div class="ctil
   <div class="cb"><b>${catchTitle(c)}</b><span class="sub">${esc(mname(c.mid))} · ${fmtS(c.date)}</span></div></div>`;
 
 R.catches = () => {
-  const s = st({ y: THIS_YEAR, f: '' }), cs = db.catches.filter(c => inYear(c.date, s.y) && (!s.f || c.mid === me.id)).sort(byDateDesc);
+  const s = st({ y: '', f: '' }), cs = db.catches.filter(c => inYear(c.date, s.y) && (!s.f || c.mid === me.id)).sort(byDateDesc);
   // 이번 달(없으면 고른 기간) 가장 큰 고기
   const ym = today().slice(0, 7), bigOf = list => list.filter(c => +c.size > 0).sort((a, b) => b.size - a.size)[0];
   const mon = bigOf(db.catches.filter(c => (c.date || '').startsWith(ym))), best = mon || bigOf(cs);
@@ -1339,7 +1339,7 @@ function shrinkPhoto(file) {  // 긴 변 1280px JPEG로 줄여 올림 (저장소
 }
 
 R.rank = () => {
-  const s = st({ y: THIS_YEAR, fish: '' });
+  const s = st({ y: '', fish: '' });
   const cs = db.catches.filter(c => inYear(c.date, s.y) && (!s.fish || c.fish === s.fish));
   const big = cs.filter(c => +c.size > 0).sort((a, b) => b.size - a.size).slice(0, 10);
   const sum = {}; for (const c of cs) sum[c.mid] = (sum[c.mid] || 0) + (+c.count || 0);
@@ -1827,7 +1827,7 @@ R.noticeform = id => {
 };
 
 R.stats = () => {
-  const s = st({ y: THIS_YEAR, m: '', t: '' });
+  const s = st({ y: '', m: '', t: '' });
   const hot = db.members.filter(m => streakBadge(m.id)).sort(byName);
   const rows = db.members.map(m => [m, attCount(m.id, s.y, s.m, s.t)]).filter(r => r[1]).sort((a, b) => b[1] - a[1] || byName(a[0], b[0]));
   // 2번 이상 참여: 3번 연속 상품과 같은 묶음(번개·정기모임 합산, 정기동출 따로)으로, 연속이 아니어도 셈
@@ -1838,10 +1838,10 @@ R.stats = () => {
   screen('참석 집계', '월별 · 연간 참석 횟수', `
     <div class="card"><div class="ct"><h2>🔥 ${STREAK}번 이상 연속 참석 중</h2><small>${hot.length}명</small></div>
       <div class="rows">${hot.map(m => `<div class="r" ${link(m)}><div class="avatar">${esc(m.name.slice(0, 1))}</div><div class="grow"><b>${esc(m.name)}</b><div>${streakBadge(m.id)}</div></div></div>`).join('') || empty(`지금 ${STREAK}번 연속 참석 중인 회원이 없습니다`)}</div></div>
-    <div class="bar">${yearSel('y', s.y, false)}${monthSel('m', s.m)}</div>
+    <div class="bar">${yearSel('y', s.y, true)}${monthSel('m', s.m)}</div>
     <div class="card"><div class="ct"><h2>✔ 2번 이상 참여한 회원</h2><small>${twice.length}명</small></div>
       ${twice.length ? `<table class="led"><thead><tr><th scope="col">이름</th><th scope="col">번개·정기모임</th><th scope="col">정기동출</th></tr></thead><tbody>${twice.map(r => `<tr><td style="min-width:4.4em"><b>${esc(r.m.name)}</b></td><td>${cell(r.meet, 'c-orange', `<div class="sub">번개 ${r.a} · 정기모임 ${r.b}</div>`)}</td><td>${cell(r.trip, 'c-blue')}</td></tr>`).join('')}</tbody></table>
-        <p class="sub" style="margin:10px 0 0">색이 칠해진 칸이 2번 이상 참여한 것입니다. 번개와 정기모임은 합쳐서 셉니다.</p>` : empty(`${s.y}년${s.m ? ` ${+s.m}월` : ''}에 2번 이상 참여한 회원이 없습니다<br>위에서 연도를 바꿔 볼 수 있어요`)}</div>
+        <p class="sub" style="margin:10px 0 0">색이 칠해진 칸이 2번 이상 참여한 것입니다. 번개와 정기모임은 합쳐서 셉니다.</p>` : empty('2번 이상 참여한 회원이 없습니다')}</div>
     ${seg([['', '전체', 'data-act="t" data-v=""'], ...['정기동출', '정기모임', '번개'].map(k => [k, k, `data-act="t" data-v="${k}"`])], s.t)}
     <div class="card"><div class="ct"><h2>📊 참석 횟수</h2><small>${rows.length}명</small></div>
       <div class="rows">${rows.map(([m, c], i) => `<div class="r" ${link(m)}><span class="medal">${i + 1}</span><div class="grow"><b>${esc(m.name)}</b></div><div class="right"><b>${c}회</b></div></div>`).join('') || empty('참석 기록이 없습니다')}</div></div>
@@ -1849,13 +1849,13 @@ R.stats = () => {
   $('#y').onchange = e => { s.y = e.target.value; rerender() };
   $('#m').onchange = e => { s.m = e.target.value; rerender() };
   acts.t = d => { s.t = d.v; rerender() };
-  acts.csv = () => shareFile(`SLF참석집계_${s.y}.csv`, attendanceCsv(s.y));
+  acts.csv = () => shareFile(`SLF참석집계_${s.y || '전체'}.csv`, attendanceCsv(s.y));
 };
 
 // ───────── 백업 · 엑셀 (모임장·부방장)
 function csv(rows) { const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'; return '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n') }
-const membersCsv = () => csv([['이름', '연락처', '가입일', '등급', '권한', '활동', '앱 가입', `${THIS_YEAR}년 참석`, '누적 납부액', '미납액', '메모'],
-  ...db.members.slice().sort(byName).map(m => { const f = feeSummary(m.id, ''); return [m.name, fmtPhone(m.phone), m.join, m.grade, ROLE[m.role], m.active ? '활동' : '휴면', m.user_id ? 'O' : '', attCount(m.id, THIS_YEAR), f.paid, f.due, m.memo] })]);
+const membersCsv = () => csv([['이름', '연락처', '가입일', '등급', '권한', '활동', '앱 가입', '참석', '누적 납부액', '미납액', '메모'],
+  ...db.members.slice().sort(byName).map(m => { const f = feeSummary(m.id, ''); return [m.name, fmtPhone(m.phone), m.join, m.grade, ROLE[m.role], m.active ? '활동' : '휴면', m.user_id ? 'O' : '', attCount(m.id), f.paid, f.due, m.memo] })]);
 function feesCsv() {
   const rows = [['일정 날짜', '일정명', '종류', '회원', '회비', '납부액', '납부일', '상태']];
   for (const e of db.events.slice().sort(byDate)) {
@@ -1870,7 +1870,7 @@ function feesCsv() {
   return csv(rows);
 }
 const ledgerCsv = () => csv([['날짜', '구분', '내용', '금액', '관련 일정'], ...db.ledger.slice().sort(byDate).map(l => [l.date, l.kind, l.memo, l.kind === '지출' ? -l.amt : l.amt, get('events', l.eventId)?.name || ''])]);
-const attendanceCsv = y => csv([['이름', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`), `${y}년 합계`, '정기동출', '정기모임', '번개'],
+const attendanceCsv = y => csv([['이름', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`), y ? `${y}년 합계` : '전체 합계', '정기동출', '정기모임', '번개'],
   ...db.members.slice().sort(byName).map(m => [m.name, ...Array.from({ length: 12 }, (_, i) => attCount(m.id, y, String(i + 1).padStart(2, '0'))), attCount(m.id, y), attCount(m.id, y, '', '정기동출'), attCount(m.id, y, '', '정기모임'), attCount(m.id, y, '', '번개')])]);
 
 async function shareFile(name, text) {
@@ -1901,7 +1901,7 @@ R.backup = () => {
   acts.mcsv = () => shareFile(`SLF회원명단_${d}.csv`, membersCsv());
   acts.fcsv = () => shareFile(`SLF회비장부_${d}.csv`, feesCsv());
   acts.lcsv = () => shareFile(`SLF입출금_${d}.csv`, ledgerCsv());
-  acts.acsv = () => shareFile(`SLF참석집계_${THIS_YEAR}.csv`, attendanceCsv(THIS_YEAR));
+  acts.acsv = () => shareFile(`SLF참석집계_${d}.csv`, attendanceCsv(''));
   acts.backup = async () => {
     busy(true);
     try {
